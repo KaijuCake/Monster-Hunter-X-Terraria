@@ -73,6 +73,6 @@ public static class GreatSwordBalance
         _ => 2.2f
     };
 
-    /// <summary>How long a released upswing can catch an attack.</summary>
-    public static int ParryTicks(int chargeLevel) => 14 + 3 * System.Math.Clamp(chargeLevel, 0, MaxCharge);
+    /// <summary>Frames after release in which the upswing can catch an attack. Needs a full charge.</summary>
+    public static int ParryTicks(int chargeLevel) => chargeLevel >= MaxCharge ? 5 : 0;
 }

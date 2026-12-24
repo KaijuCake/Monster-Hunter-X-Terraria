@@ -28,8 +28,8 @@ In a single player world, type `/greatsword` in chat to get both swords and a ta
 | Input | Move |
 | --- | --- |
 | Hold and release left click | Slash, with three charge levels. Landing one unlocks the next: Charged, Heavy, then True. A miss keeps your place, and waiting 2.5 seconds resets it. |
-| Right click | Tackle that takes 65% less damage. During a charge, it keeps the charge. |
-| Hold and release Weapon Special | Charged upswing. An attack that hits you just after release is parried and answered with a stronger swing. |
+| Right click | Shoulder tackle that takes 65% less damage. During a charge, it keeps the charge. |
+| Hold and release Weapon Special | Charged upswing. At full charge, an attack that hits you within 5 frames of release is parried and answered with a stronger swing. |
 
 Damage and timing are placeholders in `Core/GreatSwordCombo.cs`. A new greatsword only needs an item class based on `GreatSwordItem`.
 

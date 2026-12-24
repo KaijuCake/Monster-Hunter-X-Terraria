@@ -29,12 +29,13 @@ public sealed class GreatSwordHeld : ModProjectile
     private const float SlashEnd = 75f;
     private const float LowPose = 130f;
     private const float RisingEnd = -125f;
-    private const float GuardPose = -65f;
+    private const float CarryPose = -165f;
 
     private const int OpenerTicks = 12;
-    private const int SwingTicks = 13;
+    private const int SwingTicks = 7;
     private const int RisingTicks = 18;
     private const int TackleTicks = 26;
+    private const int TackleWindUp = 4;
     private const int TrailLength = 8;
 
     private Move Current { get => (Move)(int)Projectile.ai[0]; set => Projectile.ai[0] = (float)value; }
@@ -47,6 +48,8 @@ public sealed class GreatSwordHeld : ModProjectile
     private float offset = ShoulderPose;
     private bool resumeCharge;
     private bool parried;
+    private int parryLeft;
+    private bool leaning;
     private bool started;
     private int hitStop;
     private float previousAngle;
@@ -65,7 +68,8 @@ public sealed class GreatSwordHeld : ModProjectile
 
     private bool Dangerous => Current switch
     {
-        Move.Opener or Move.Rising or Move.Tackle => true,
+        Move.Opener or Move.Rising => true,
+        Move.Tackle => Timer >= TackleWindUp,
         Move.Slash => Timer >= WindUpTicks,
         _ => false
     };
@@ -102,6 +106,7 @@ public sealed class GreatSwordHeld : ModProjectile
         if (!started) Start();
 
         Projectile.timeLeft = 60;
+        if (parryLeft > 0) parryLeft--;
         if (Projectile.owner == Main.myPlayer && Current is Move.Charge or Move.RisingCharge) TrackCursor();
 
         previousAngle = Projectile.rotation;
@@ -129,7 +134,7 @@ public sealed class GreatSwordHeld : ModProjectile
         offset = poseFrom = Current switch
         {
             Move.RisingCharge => LowPose,
-            Move.Tackle => GuardPose,
+            Move.Tackle => CarryPose,
             _ => ShoulderPose
         };
         previousAngle = Projectile.rotation = BladeAngle;
@@ -143,6 +148,7 @@ public sealed class GreatSwordHeld : ModProjectile
         Current = next;
         Timer = 0f;
         parried = false;
+        parryLeft = next == Move.Rising ? GreatSwordBalance.ParryTicks(ChargeLevel) : 0;
         Array.Clear(Projectile.localNPCImmunity);
         if (Projectile.owner == Main.myPlayer && Weapon is { } weapon)
         {
@@ -189,7 +195,7 @@ public sealed class GreatSwordHeld : ModProjectile
                 if (Timer - speed < WindUpTicks)
                     SoundEngine.PlaySound(SoundID.Item71 with { Pitch = -0.5f - 0.1f * (int)step }, Owner.Center);
                 float swing = MathHelper.Clamp((Timer - WindUpTicks) / SwingTicks, 0f, 1f);
-                offset = MathHelper.Lerp(OverheadPose, SlashEnd, MathF.Pow(swing, 1.8f));
+                offset = MathHelper.Lerp(OverheadPose, SlashEnd, MathF.Pow(swing, 1.5f));
                 if (Timer < WindUpTicks + SwingTicks) break;
                 if (step == SlashStep.True) Slam();
                 if (local)
@@ -265,12 +271,12 @@ public sealed class GreatSwordHeld : ModProjectile
 
     private void AdvanceTackle(bool local)
     {
-        float progress = MathHelper.Clamp(Timer / TackleTicks, 0f, 1f);
-        offset = MathHelper.Lerp(poseFrom, GuardPose, Ease(Timer / 5f));
+        float burst = MathHelper.Clamp((Timer - TackleWindUp) / (TackleTicks - TackleWindUp), 0f, 1f);
+        offset = MathHelper.Lerp(poseFrom, CarryPose, Ease(Timer / TackleWindUp));
         if (!local) return;
 
         if (Owner.grappling[0] < 0 && !Owner.mount.Active)
-            Owner.velocity.X = Direction * MathHelper.Lerp(8.5f, 1.5f, progress);
+            Owner.velocity.X = Direction * (Timer < TackleWindUp ? 1f : MathHelper.Lerp(10.5f, 1.5f, burst));
         if (Timer < TackleTicks) return;
 
         Owner.GetModPlayer<GreatSwordPlayer>().StartTackleCooldown();
@@ -310,10 +316,16 @@ public sealed class GreatSwordHeld : ModProjectile
     {
         Projectile.rotation = BladeAngle;
         player.ChangeDir(Direction);
-        player.heldProj = Projectile.whoAmI;
         player.itemTime = player.itemAnimation = 2;
 
         float arm = Projectile.rotation - MathHelper.PiOver2;
+        if (Current == Move.Tackle)
+        {
+            HoldForTackle(player, arm);
+            return;
+        }
+        StandUp(player);
+        player.heldProj = Projectile.whoAmI;
         player.SetCompositeArmFront(true, Player.CompositeArmStretchAmount.Full, arm);
         player.SetCompositeArmBack(true, Player.CompositeArmStretchAmount.ThreeQuarters, arm);
         Projectile.Center = player.GetFrontHandPosition(Player.CompositeArmStretchAmount.Full, arm);
@@ -322,10 +334,42 @@ public sealed class GreatSwordHeld : ModProjectile
         trail[0] = Projectile.rotation;
     }
 
+    /// <summary>
+    /// Leads with the shoulder: the near arm tucks in, the body drives forward, and the far hand carries
+    /// the sword over the back. Leaving heldProj unset draws the sword behind the body.
+    /// </summary>
+    private void HoldForTackle(Player player, float swordArm)
+    {
+        player.SetCompositeArmFront(true, Player.CompositeArmStretchAmount.Quarter, -0.8f * Direction);
+        player.SetCompositeArmBack(true, Player.CompositeArmStretchAmount.Full, swordArm);
+        Projectile.Center = player.GetBackHandPosition(Player.CompositeArmStretchAmount.Full, swordArm);
+        Array.Fill(trail, Projectile.rotation);
+        if (player.mount.Active) return;
+
+        // Rock back for the wind up, drive forward, then straighten.
+        float lean = Timer < TackleWindUp
+            ? MathHelper.Lerp(0f, -0.15f, Timer / TackleWindUp)
+            : MathHelper.Lerp(-0.15f, 0.45f, Ease((Timer - TackleWindUp) / 4f)) * (1f - Ease((Timer - TackleTicks + 7f) / 7f));
+        leaning = true;
+        player.fullRotation = lean * Direction;
+        player.fullRotationOrigin = new Vector2(player.width / 2f, player.height);
+        Projectile.Center = Projectile.Center.RotatedBy(player.fullRotation, player.Bottom);
+        Projectile.rotation += player.fullRotation;
+    }
+
+    private void StandUp(Player player)
+    {
+        if (!leaning) return;
+        leaning = false;
+        player.fullRotation = 0f;
+    }
+
+    public override void OnKill(int timeLeft) => StandUp(Owner);
+
     /// <summary>Called on the owner's client when a blow is about to land.</summary>
     public bool TryParry()
     {
-        if (Current != Move.Rising || parried || Timer > GreatSwordBalance.ParryTicks(ChargeLevel)) return false;
+        if (Current != Move.Rising || parried || parryLeft == 0) return false;
 
         // Start the upswing over, so the counter always gets its full arc.
         parried = true;
@@ -343,6 +387,15 @@ public sealed class GreatSwordHeld : ModProjectile
 
     public override bool? Colliding(Rectangle projHitbox, Rectangle targetHitbox)
     {
+        if (Current == Move.Tackle)
+        {
+            // Only the shoulder hits, not the sword on the back.
+            Rectangle body = Owner.Hitbox;
+            body.Inflate(10, 2);
+            body.X += Direction * 10;
+            return body.Intersects(targetHitbox);
+        }
+
         // Check the arc between this tick and the last one, so a fast swing cannot skip a target.
         const int samples = 6;
         float turn = MathHelper.WrapAngle(Projectile.rotation - previousAngle);
@@ -354,15 +407,12 @@ public sealed class GreatSwordHeld : ModProjectile
                 Owner.MountedCenter, tip, 34f * Projectile.scale, ref point))
                 return true;
         }
-        if (Current != Move.Tackle) return false;
-
-        Rectangle body = Owner.Hitbox;
-        body.Inflate(14, 4);
-        return body.Intersects(targetHitbox);
+        return false;
     }
 
     public override void CutTiles()
     {
+        if (Current == Move.Tackle) return;
         DelegateMethods.tilecut_0 = Terraria.Enums.TileCuttingContext.AttackProjectile;
         Utils.PlotTileLine(Projectile.Center, Projectile.Center + Projectile.rotation.ToRotationVector2() * Reach,
             34f * Projectile.scale, DelegateMethods.CutTiles);

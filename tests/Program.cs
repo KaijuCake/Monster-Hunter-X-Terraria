@@ -51,4 +51,6 @@ combo.TickIdle();
 Check(combo.Step == SlashStep.Charged, "chain expires");
 Check(GreatSwordBalance.ChargeLevel(0) == 0 && GreatSwordBalance.ChargeLevel(GreatSwordBalance.TicksPerCharge) == 1 &&
     GreatSwordBalance.ChargeLevel(9999) == GreatSwordBalance.MaxCharge, "charge levels");
+Check(GreatSwordBalance.ParryTicks(GreatSwordBalance.MaxCharge) == 5 &&
+    GreatSwordBalance.ParryTicks(GreatSwordBalance.MaxCharge - 1) == 0, "parry needs a full charge");
 System.Console.WriteLine("Greatsword smoke checks passed.");
