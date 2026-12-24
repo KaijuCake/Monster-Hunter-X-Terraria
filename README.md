@@ -1,6 +1,6 @@
 # Monster Hunter X Terraria
 
-A tModLoader foundation for ranked hunts. It has one playable weapon so far, the Rathalos greatsword in two looks, and a Weapon Special binding (Mouse4). The low rank Rathalos fight is playable with a plain placeholder shape for its sprite.
+A tModLoader foundation for ranked hunts. It has one playable weapon so far, the Rathalos greatsword in two looks, and a Weapon Special binding (Mouse4). The low rank Rathalos fight is playable with a single-pose sprite.
 
 ## Develop locally
 
@@ -45,7 +45,7 @@ In a single player world, type `/rathalos` in chat to start the fight, and again
 | Tail spin | A full turn that hits everything close by. |
 | Backstep fireball | Leaps away and sets the ground on fire. |
 
-Gold sparks under its feet mean a dive, charge, spin or backstep is about to start. Touching it is safe unless it is attacking. Enough damage knocks it to the ground for a moment. At half health it roars and gets faster. Damage and timing are placeholders in `Core/WyvernMoves.cs`. The sprite is `Content/Bosses/Rathalos/Rathalos.png`, a single pose that faces left.
+Gold sparks under its feet mean a dive, charge, spin or backstep is about to start. Touching it is safe unless it is attacking. Enough damage knocks it to the ground for a moment. At half health it roars and gets faster. Damage and timing are placeholders in `Core/WyvernMoves.cs`. The sprite is `Content/Bosses/Rathalos/Rathalos.png`, a single pose by Ray that faces left.
 
 ## Parallel work
 
