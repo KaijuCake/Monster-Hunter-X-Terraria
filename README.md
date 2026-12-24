@@ -32,6 +32,7 @@ Claim one row per branch. Keep the shared contracts stable and coordinate change
 | Boss AI | Content/Bosses/ | One original test boss synchronizes attack, timer, enrage and sever state using ai slots 0–3. |
 | Rewards | Common/Rewards/, Content/Materials/ | One victory grants host loot, progression credit and rank materials once. Despawn grants nothing. |
 | Equipment | Content/Items/, Common/Players/ | Route primary, secondary and Special to one held weapon. Verify six levels and armor recipes. |
+| Weapon sprites | Art/Weapons/ | Every boss has eight sprites that share a palette. See [the sprite guide](Art/Weapons/README.md). |
 | Support | Content/Support/, UI/ | Prototype upgradeable companions, decorations, horns and food independently of combat. |
 
 ## Integration order

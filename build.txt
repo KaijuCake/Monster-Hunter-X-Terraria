@@ -1,4 +1,4 @@
 displayName = Monster Hunter X Terraria
 author = KaijuCake
 version = 0.1.0
-buildIgnore = .git/*, .github/*, .harness/*, .tml/*, tests/*, bin/*, obj/*, *.csproj, *.md, .gitignore
+buildIgnore = .git/*, .github/*, .harness/*, .tml/*, tests/*, Art/*, tools/*, bin/*, obj/*, *.csproj, *.md, .gitignore

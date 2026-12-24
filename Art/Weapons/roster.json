@@ -1,0 +1,14 @@
+[
+  {"boss": "Rathalos", "stage": "Pre-Hardmode"},
+  {"boss": "Diablos", "stage": "Pre-Hardmode"},
+  {"boss": "Lagiacrus", "stage": "Pre-Hardmode"},
+  {"boss": "Zinogre", "stage": "Hardmode"},
+  {"boss": "GoreMagala", "stage": "Hardmode"},
+  {"boss": "Brachydios", "stage": "Hardmode"},
+  {"boss": "Nergigante", "stage": "Hardmode"},
+  {"boss": "Teostra", "stage": "Post-Moon Lord"},
+  {"boss": "KushalaDaora", "stage": "Post-Moon Lord"},
+  {"boss": "Kirin", "stage": "Post-Moon Lord"},
+  {"boss": "Alatreon", "stage": "Post-Moon Lord"},
+  {"boss": "Fatalis", "stage": "Post-Moon Lord"}
+]
