@@ -27,7 +27,7 @@ In a single player world, type `/greatsword` in chat to get both swords and a ta
 
 | Input | Move |
 | --- | --- |
-| Hold and release left click | Slash, with three charge levels. Landing one unlocks the next: Charged, Heavy, then True. A miss keeps your place, and waiting 2.5 seconds resets it. The True slash ignores gravity and tumbles forward until it lands. |
+| Hold and release left click | Slash, with three charge levels. Landing one at full charge unlocks the next: Charged, Heavy, then True. A miss or a weaker charge keeps your place, and waiting 2.5 seconds resets it. The True slash ignores gravity and tumbles toward the cursor until it lands. |
 | Right click | Shoulder tackle that takes 65% less damage. During a charge, it keeps the charge. |
 | Hold and release Weapon Special | Charged upswing. At full charge, an attack that hits you within 5 frames of release is parried and answered with a stronger swing. |
 

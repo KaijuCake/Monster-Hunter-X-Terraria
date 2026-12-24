@@ -2,7 +2,7 @@ namespace MHMod.Core;
 
 public enum SlashStep { Charged, Heavy, True }
 
-/// <summary>The left-click chain: a slash has to land before the next, stronger one unlocks.</summary>
+/// <summary>The left-click chain: a fully charged slash has to land before the next, stronger one unlocks.</summary>
 public sealed class GreatSwordCombo
 {
     public const int WindowTicks = 150;
@@ -13,15 +13,15 @@ public sealed class GreatSwordCombo
 
     public void BeginSlash() => Landed = false;
 
-    /// <summary>Returns true only for the hit that unlocks the next step.</summary>
-    public bool RegisterHit()
+    /// <summary>Returns true only for the hit that unlocks the next step. Weaker charges never do.</summary>
+    public bool RegisterHit(int chargeLevel)
     {
-        if (Landed) return false;
+        if (Landed || chargeLevel < GreatSwordBalance.MaxCharge) return false;
         Landed = true;
         return Step != SlashStep.True;
     }
 
-    /// <summary>A miss keeps the current step. The True slash always ends the chain.</summary>
+    /// <summary>A miss or a weak charge keeps the current step. The True slash always ends the chain.</summary>
     public void EndSlash()
     {
         if (Step == SlashStep.True) Step = SlashStep.Charged;

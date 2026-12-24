@@ -57,7 +57,7 @@ public sealed class GreatSwordHeld : ModProjectile
     private readonly float[] trail = new float[TrailLength];
 
     public bool IsTackling => Projectile.active && Current == Move.Tackle;
-    /// <summary>The True slash floats forward from its opening cut until the slam lands.</summary>
+    /// <summary>The True slash floats toward the cursor from its opening cut until the slam lands.</summary>
     public bool IsTumbling => Projectile.active && step == SlashStep.True && Current is Move.Opener or Move.Slash &&
         !Owner.mount.Active && Owner.grappling[0] < 0;
     public bool IsCharging => Projectile.active && Current is Move.Charge or Move.RisingCharge;
@@ -111,7 +111,8 @@ public sealed class GreatSwordHeld : ModProjectile
 
         Projectile.timeLeft = 60;
         if (parryLeft > 0) parryLeft--;
-        if (Projectile.owner == Main.myPlayer && Current is Move.Charge or Move.RisingCharge) TrackCursor();
+        if (Projectile.owner == Main.myPlayer && (IsCharging || IsTumbling && !Dangerous || Current == Move.Opener))
+            TrackCursor();
 
         previousAngle = Projectile.rotation;
         if (hitStop > 0) hitStop--;
@@ -312,6 +313,12 @@ public sealed class GreatSwordHeld : ModProjectile
     private void TrackCursor()
     {
         float target = CursorAngle();
+        if (Current == Move.Slash)
+        {
+            // The roll cannot turn around halfway, so keep the aim on the side it started.
+            float side = Direction > 0 ? 0f : MathHelper.Pi;
+            target = side + MathHelper.Clamp(MathHelper.WrapAngle(target - side), -1.5f, 1.5f);
+        }
         if (Math.Abs(MathHelper.WrapAngle(target - aim)) < 0.02f) return;
         aim = target;
         if ((int)Timer % 6 == 0) Projectile.netUpdate = true;
@@ -389,10 +396,12 @@ public sealed class GreatSwordHeld : ModProjectile
             return;
         }
 
-        // A short lift during the opening cut leaves room to roll, then the height holds.
-        player.velocity.Y = Current == Move.Opener ? -1.6f * player.gravDir : 0f;
-        float speed = Current == Move.Opener ? 2f : Timer < WindUpTicks ? 4.5f : 3f;
-        player.velocity.X = EnemyAhead(player) ? 0f : Direction * speed;
+        // A short lift during the opening cut leaves room to roll, then the cursor steers.
+        float speed = Current == Move.Opener ? 2f : Timer < WindUpTicks ? 5.5f : 3.5f;
+        bool arrived = EnemyAhead(player) ||
+            Projectile.owner == Main.myPlayer && Main.MouseWorld.Distance(player.MountedCenter) < 20f;
+        player.velocity = arrived ? Vector2.Zero : aim.ToRotationVector2() * speed;
+        if (Current == Move.Opener) player.velocity.Y -= 1.6f * player.gravDir;
     }
 
     /// <summary>Stops the roll at an enemy, so the slam lands on it instead of past it.</summary>
@@ -400,7 +409,7 @@ public sealed class GreatSwordHeld : ModProjectile
     {
         Rectangle path = player.Hitbox;
         path.Inflate(0, 16);
-        path.X += Direction * 30;
+        path.Offset((aim.ToRotationVector2() * 30f).ToPoint());
         foreach (NPC npc in Main.ActiveNPCs)
             if (!npc.friendly && !npc.dontTakeDamage && path.Intersects(npc.Hitbox))
                 return true;
@@ -491,7 +500,7 @@ public sealed class GreatSwordHeld : ModProjectile
 
         if (Current != Move.Slash) return;
         Shake(3f + 3f * (int)step);
-        if (Owner.GetModPlayer<GreatSwordPlayer>().Combo.RegisterHit())
+        if (Owner.GetModPlayer<GreatSwordPlayer>().Combo.RegisterHit(ChargeLevel))
             Popup(step == SlashStep.Charged ? "HeavyReady" : "TrueReady",
                 step == SlashStep.Charged ? Color.Orange : Color.OrangeRed);
     }

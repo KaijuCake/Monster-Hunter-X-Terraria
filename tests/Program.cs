@@ -29,17 +29,21 @@ var combo = new GreatSwordCombo();
 void Slash(bool hit)
 {
     combo.BeginSlash();
-    if (hit) combo.RegisterHit();
+    if (hit) combo.RegisterHit(GreatSwordBalance.MaxCharge);
     combo.EndSlash();
 }
 Slash(false);
 Check(combo.Step == SlashStep.Charged, "a miss unlocks nothing");
+combo.BeginSlash();
+Check(!combo.RegisterHit(GreatSwordBalance.MaxCharge - 1), "a partial charge unlocks nothing");
+combo.EndSlash();
+Check(combo.Step == SlashStep.Charged, "a partial charge keeps the step");
 Slash(true);
 Check(combo.Step == SlashStep.Heavy, "a hit unlocks Heavy");
 Slash(false);
 Check(combo.Step == SlashStep.Heavy, "a miss keeps Heavy");
 combo.BeginSlash();
-Check(combo.RegisterHit() && !combo.RegisterHit(), "one unlock per slash");
+Check(combo.RegisterHit(GreatSwordBalance.MaxCharge) && !combo.RegisterHit(GreatSwordBalance.MaxCharge), "one unlock per slash");
 combo.EndSlash();
 Check(combo.Step == SlashStep.True, "a hit unlocks True");
 Slash(false);

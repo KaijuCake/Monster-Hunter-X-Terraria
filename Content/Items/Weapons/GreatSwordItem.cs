@@ -22,6 +22,7 @@ public abstract class GreatSwordItem : MHWeapon
 
     public override void SetDefaults()
     {
+        Item.scale = 1.15f;
         Item.width = Item.height = 52;
         Item.DamageType = DamageClass.Melee;
         Item.useStyle = ItemUseStyleID.Shoot;
