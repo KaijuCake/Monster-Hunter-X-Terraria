@@ -1,0 +1,14 @@
+[
+  {"boss": "Boss01", "stage": "Pre-Hardmode"},
+  {"boss": "Boss02", "stage": "Pre-Hardmode"},
+  {"boss": "Boss03", "stage": "Pre-Hardmode"},
+  {"boss": "Boss04", "stage": "Hardmode"},
+  {"boss": "Boss05", "stage": "Hardmode"},
+  {"boss": "Boss06", "stage": "Hardmode"},
+  {"boss": "Boss07", "stage": "Hardmode"},
+  {"boss": "Boss08", "stage": "Post-Moon Lord"},
+  {"boss": "Boss09", "stage": "Post-Moon Lord"},
+  {"boss": "Boss10", "stage": "Post-Moon Lord"},
+  {"boss": "Boss11", "stage": "Post-Moon Lord"},
+  {"boss": "Boss12", "stage": "Post-Moon Lord"}
+]

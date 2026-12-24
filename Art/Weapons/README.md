@@ -1,0 +1,76 @@
+# Boss weapon sprites
+
+There are 12 bosses with 8 weapons each, so 96 base sprites before upgrades. Every base sprite already has a blank, transparent canvas waiting in its boss folder.
+
+## Draw a sprite
+
+1. Pick an empty box in the progress table and tell the others you are taking it.
+2. Open the canvas, such as `Boss01/GreatSword.png`, in Aseprite, Piskel, GIMP or any pixel art editor.
+3. Put the matching image from `Templates/` on a layer underneath. The grey shape shows the direction and rough size, and the red pixels show where the hand goes. Hide or delete that layer before saving.
+4. Draw at normal size and save over the same PNG. Do not scale it up, because the export step doubles it to match Terraria's chunky 2×2 pixels.
+5. Run `python tools/weapon_sprites.py status` from the repository root to tick the box, then commit.
+
+Use hard edges with a fully transparent background, no blur or soft brushes. Take the colors and materials from the monster, and use one palette for all eight of its weapons so they read as a set. Draw original art rather than copying game files.
+
+## Canvas sizes
+
+These are starting sizes. A sprite can use a bigger canvas if the design needs it.
+
+| Weapon | Canvas | Size in game | Direction |
+| --- | --- | --- | --- |
+| GreatSword | 40×40 | 80×80 | Grip bottom left, tip top right |
+| LongSword | 40×40 | 80×80 | Grip bottom left, tip top right |
+| DualBlades | 26×26 | 52×52 | Both blades in one sprite, tips top right |
+| Gunlance | 44×44 | 88×88 | Grip bottom left, muzzle top right |
+| HeavyBowgun | 44×18 | 88×36 | Muzzle facing right |
+| LightBowgun | 32×14 | 64×28 | Muzzle facing right |
+| Bow | 16×34 | 32×68 | Upright, string on the left |
+| InsectGlaive | 44×44 | 88×88 | Main blade top right |
+
+Kinsects, arrows, shells and swing effects are not included yet.
+
+## Upgraded looks
+
+Weapons have six levels: 1–2 are Low rank, 3–4 High and 5–6 Master. The plain file, such as `GreatSword.png`, is the first look. To give an upgrade its own look, copy that file, add the level where the new look begins, and draw over it:
+
+| File | Used for |
+| --- | --- |
+| `GreatSword.png` | The first look, kept until a higher one exists |
+| `GreatSword_Lv3.png` | Level 3 and up |
+| `GreatSword_Lv5.png` | Level 5 and up |
+
+Any level from `_Lv2` to `_Lv6` works, and a weapon only needs files for the levels where it changes. Finish the base look first so its upgrades can build on it. In the progress table, `✅ +2` means the base and two upgraded looks are drawn. The item code that switches looks by level has not been written yet.
+
+## Progress
+
+<!-- progress:start -->
+0 of 96 base sprites started, plus 0 upgrade sprites.
+
+| Boss | Stage | GreatSword | LongSword | DualBlades | Gunlance | HeavyBowgun | LightBowgun | Bow | InsectGlaive |
+| --- | --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| [Boss01](Boss01/) | Pre-Hardmode | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| [Boss02](Boss02/) | Pre-Hardmode | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| [Boss03](Boss03/) | Pre-Hardmode | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| [Boss04](Boss04/) | Hardmode | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| [Boss05](Boss05/) | Hardmode | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| [Boss06](Boss06/) | Hardmode | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| [Boss07](Boss07/) | Hardmode | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| [Boss08](Boss08/) | Post-Moon Lord | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| [Boss09](Boss09/) | Post-Moon Lord | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| [Boss10](Boss10/) | Post-Moon Lord | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| [Boss11](Boss11/) | Post-Moon Lord | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| [Boss12](Boss12/) | Post-Moon Lord | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+<!-- progress:end -->
+
+## Name a boss
+
+`Boss01` to `Boss12` are stand-ins until the monsters are chosen. To name one, rename its folder and change the matching `boss` value in `roster.json`. Use a name without spaces, such as `MyMonster`, because it also becomes part of the item name in code. Then run the `status` command.
+
+## Put finished sprites in the mod
+
+```sh
+pip install pillow
+python tools/weapon_sprites.py export
+```
+
+This writes doubled copies to `Content/Items/Weapons/<Boss>/<Boss><Weapon>.png`, where tModLoader finds the base look automatically for an item class of the same name in the matching namespace. Upgraded looks keep their `_Lv` ending. Bosses that still have a stand-in name are skipped. The `Art` folder itself is left out of the built mod.
