@@ -21,11 +21,12 @@ public sealed class GreatSwordCombo
         return Step != SlashStep.True;
     }
 
-    /// <summary>A miss or a weak charge keeps the current step. The True slash always ends the chain.</summary>
+    /// <summary>
+    /// An unlocked step lasts for one slash. It leads on if it landed fully charged, otherwise the chain starts over.
+    /// </summary>
     public void EndSlash()
     {
-        if (Step == SlashStep.True) Step = SlashStep.Charged;
-        else if (Landed) Step++;
+        Step = Landed && Step != SlashStep.True ? Step + 1 : SlashStep.Charged;
         Landed = false;
         window = WindowTicks;
     }
@@ -58,12 +59,13 @@ public static class GreatSwordBalance
     public static int ChargeLevel(float ticks) =>
         System.Math.Clamp((int)(ticks / TicksPerCharge), 0, MaxCharge);
 
+    /// <summary>Quick swings are weak on purpose, so that a full charge is worth the wait.</summary>
     public static float ChargeDamage(int level) => level switch
     {
-        <= 0 => 1f,
-        1 => 1.4f,
-        2 => 1.9f,
-        _ => 2.6f
+        <= 0 => 0.6f,
+        1 => 0.9f,
+        2 => 1.5f,
+        _ => 3.2f
     };
 
     public static float StepDamage(SlashStep step) => step switch
@@ -71,6 +73,16 @@ public static class GreatSwordBalance
         SlashStep.Charged => 1f,
         SlashStep.Heavy => 1.4f,
         _ => 2.2f
+    };
+
+    /// <summary>
+    /// Rest after a swing before the next move. This sets the attack speed without changing the swing itself.
+    /// </summary>
+    public static int RecoveryTicks(SlashStep step) => step switch
+    {
+        SlashStep.Charged => 86,
+        SlashStep.Heavy => 100,
+        _ => 145
     };
 
     /// <summary>Frames after release in which the upswing can catch an attack. Needs a full charge.</summary>

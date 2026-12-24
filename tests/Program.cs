@@ -41,7 +41,8 @@ Check(combo.Step == SlashStep.Charged, "a partial charge keeps the step");
 Slash(true);
 Check(combo.Step == SlashStep.Heavy, "a hit unlocks Heavy");
 Slash(false);
-Check(combo.Step == SlashStep.Heavy, "a miss keeps Heavy");
+Check(combo.Step == SlashStep.Charged, "Heavy lasts for one slash");
+Slash(true);
 combo.BeginSlash();
 Check(combo.RegisterHit(GreatSwordBalance.MaxCharge) && !combo.RegisterHit(GreatSwordBalance.MaxCharge), "one unlock per slash");
 combo.EndSlash();
@@ -57,6 +58,13 @@ Check(GreatSwordBalance.ChargeLevel(0) == 0 && GreatSwordBalance.ChargeLevel(Gre
     GreatSwordBalance.ChargeLevel(9999) == GreatSwordBalance.MaxCharge, "charge levels");
 Check(GreatSwordBalance.ParryTicks(GreatSwordBalance.MaxCharge) == 5 &&
     GreatSwordBalance.ParryTicks(GreatSwordBalance.MaxCharge - 1) == 0, "parry needs a full charge");
+for (int i = 0; i < 3; i++)
+{
+    // Damage per tick for a whole attack: charge, a 14 tick swing, then the rest.
+    float Rate(int level) => GreatSwordBalance.ChargeDamage(level) /
+        (level * GreatSwordBalance.TicksPerCharge + 14 + GreatSwordBalance.RecoveryTicks(SlashStep.Charged));
+    Check(Rate(GreatSwordBalance.MaxCharge) > Rate(i) * 1.5f, "a full charge beats quicker swings");
+}
 System.Console.WriteLine("Greatsword smoke checks passed.");
 
 foreach (float distance in new[] { 100f, 400f, 900f })
