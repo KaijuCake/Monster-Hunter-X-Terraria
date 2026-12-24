@@ -28,6 +28,7 @@ public sealed class GreatSwordHeld : ModProjectile
     private const float OverheadPose = -170f;
     private const float SlashEnd = 75f;
     private const float LowPose = 130f;
+    private const float OpenerEnd = 50f;
     private const float RisingEnd = -125f;
     private const float CarryPose = -165f;
 
@@ -56,6 +57,9 @@ public sealed class GreatSwordHeld : ModProjectile
     private readonly float[] trail = new float[TrailLength];
 
     public bool IsTackling => Projectile.active && Current == Move.Tackle;
+    /// <summary>The True slash floats forward from its opening cut until the slam lands.</summary>
+    public bool IsTumbling => Projectile.active && step == SlashStep.True && Current is Move.Opener or Move.Slash &&
+        !Owner.mount.Active && Owner.grappling[0] < 0;
     public bool IsCharging => Projectile.active && Current is Move.Charge or Move.RisingCharge;
 
     private Player Owner => Main.player[Projectile.owner];
@@ -182,24 +186,27 @@ public sealed class GreatSwordHeld : ModProjectile
                 break;
 
             case Move.Opener:
-                offset = MathHelper.Lerp(poseFrom, 50f, Ease(Timer / OpenerTicks));
+                offset = MathHelper.Lerp(poseFrom, OpenerEnd, Ease(Timer / OpenerTicks));
                 if (local && Timer >= OpenerTicks) Enter(Move.Slash);
                 break;
 
             case Move.Slash:
+                // The True slash wheels the blade forward with the body, a full turn further round.
+                float turn = step == SlashStep.True ? 360f : 0f;
                 if (Timer < WindUpTicks)
                 {
-                    offset = MathHelper.Lerp(poseFrom, OverheadPose, Ease(Timer / WindUpTicks));
+                    offset = MathHelper.Lerp(poseFrom, OverheadPose + turn, Ease(Timer / WindUpTicks));
                     break;
                 }
                 if (Timer - speed < WindUpTicks)
                     SoundEngine.PlaySound(SoundID.Item71 with { Pitch = -0.5f - 0.1f * (int)step }, Owner.Center);
                 float swing = MathHelper.Clamp((Timer - WindUpTicks) / SwingTicks, 0f, 1f);
-                offset = MathHelper.Lerp(OverheadPose, SlashEnd, MathF.Pow(swing, 1.5f));
+                offset = turn + MathHelper.Lerp(OverheadPose, SlashEnd, MathF.Pow(swing, 1.5f));
                 if (Timer < WindUpTicks + SwingTicks) break;
                 if (step == SlashStep.True) Slam();
                 if (local)
                 {
+                    offset -= turn;
                     Owner.GetModPlayer<GreatSwordPlayer>().Combo.EndSlash();
                     Charge = 0f;
                     Enter(Move.Recovery);
@@ -324,11 +331,24 @@ public sealed class GreatSwordHeld : ModProjectile
             HoldForTackle(player, arm);
             return;
         }
-        StandUp(player);
+        float tumble = 0f;
+        if (IsTumbling)
+        {
+            // Turn the body once, in step with the blade.
+            if (Current == Move.Slash)
+                tumble = Direction * MathHelper.TwoPi *
+                    MathHelper.Clamp((offset - OpenerEnd) / (360f + SlashEnd - OpenerEnd), 0f, 1f);
+            leaning = true;
+            player.fullRotation = tumble;
+            player.fullRotationOrigin = player.Size / 2f;
+            arm -= tumble;
+        }
+        else StandUp(player);
         player.heldProj = Projectile.whoAmI;
         player.SetCompositeArmFront(true, Player.CompositeArmStretchAmount.Full, arm);
         player.SetCompositeArmBack(true, Player.CompositeArmStretchAmount.ThreeQuarters, arm);
-        Projectile.Center = player.GetFrontHandPosition(Player.CompositeArmStretchAmount.Full, arm);
+        Projectile.Center = player.GetFrontHandPosition(Player.CompositeArmStretchAmount.Full, arm)
+            .RotatedBy(tumble, player.Center);
 
         for (int i = TrailLength - 1; i > 0; i--) trail[i] = trail[i - 1];
         trail[0] = Projectile.rotation;
@@ -355,6 +375,36 @@ public sealed class GreatSwordHeld : ModProjectile
         player.fullRotationOrigin = new Vector2(player.width / 2f, player.height);
         Projectile.Center = Projectile.Center.RotatedBy(player.fullRotation, player.Bottom);
         Projectile.rotation += player.fullRotation;
+    }
+
+    /// <summary>Replaces gravity and running while the True slash is out.</summary>
+    public void CarryThroughTumble()
+    {
+        if (!IsTumbling) return;
+        Player player = Owner;
+        player.fallStart = (int)(player.position.Y / 16f);
+        if (hitStop > 0)
+        {
+            player.velocity = Vector2.Zero;
+            return;
+        }
+
+        // A short lift during the opening cut leaves room to roll, then the height holds.
+        player.velocity.Y = Current == Move.Opener ? -1.6f * player.gravDir : 0f;
+        float speed = Current == Move.Opener ? 2f : Timer < WindUpTicks ? 4.5f : 3f;
+        player.velocity.X = EnemyAhead(player) ? 0f : Direction * speed;
+    }
+
+    /// <summary>Stops the roll at an enemy, so the slam lands on it instead of past it.</summary>
+    private bool EnemyAhead(Player player)
+    {
+        Rectangle path = player.Hitbox;
+        path.Inflate(0, 16);
+        path.X += Direction * 30;
+        foreach (NPC npc in Main.ActiveNPCs)
+            if (!npc.friendly && !npc.dontTakeDamage && path.Intersects(npc.Hitbox))
+                return true;
+        return false;
     }
 
     private void StandUp(Player player)

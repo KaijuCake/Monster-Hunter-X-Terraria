@@ -51,6 +51,9 @@ public sealed class GreatSwordPlayer : ModPlayer
         Player.accRunSpeed *= speed;
     }
 
+    // Runs after gravity and jumping, right before the player moves.
+    public override void PreUpdateMovement() => ActiveMove?.CarryThroughTumble();
+
     public override void ModifyHurt(ref Player.HurtModifiers modifiers)
     {
         if (ActiveMove is not { IsTackling: true }) return;
