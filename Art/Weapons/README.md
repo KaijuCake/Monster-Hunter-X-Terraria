@@ -1,6 +1,6 @@
 # Boss weapon sprites
 
-There are 12 bosses with 8 weapons each, so 96 base sprites before upgrades. Every base sprite already has a blank, transparent canvas waiting in its boss folder.
+There are 12 bosses with up to 8 weapons each. Rathalos has no heavy bowgun, so there are 95 base sprites before upgrades. Every base sprite already has a blank, transparent canvas waiting in its boss folder.
 
 ## Draw a sprite
 
@@ -44,11 +44,11 @@ Any level from `_Lv2` to `_Lv6` works, and a weapon only needs files for the lev
 ## Progress
 
 <!-- progress:start -->
-2 of 96 base sprites started, plus 2 upgrade sprites.
+7 of 95 base sprites started, plus 7 upgrade sprites.
 
 | Boss | Stage | GreatSword | LongSword | DualBlades | Gunlance | HeavyBowgun | LightBowgun | Bow | InsectGlaive |
 | --- | --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
-| [Rathalos](Rathalos/) | Pre-Hardmode | ✅ +1 | ✅ +1 | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| [Rathalos](Rathalos/) | Pre-Hardmode | ✅ +1 | ✅ +1 | ✅ +1 | ✅ +1 | – | ✅ +1 | ✅ +1 | ✅ +1 |
 | [Diablos](Diablos/) | Pre-Hardmode | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | [Lagiacrus](Lagiacrus/) | Pre-Hardmode | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | [Zinogre](Zinogre/) | Hardmode | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
@@ -64,7 +64,7 @@ Any level from `_Lv2` to `_Lv6` works, and a weapon only needs files for the lev
 
 ## Change a boss or its stage
 
-`roster.json` lists the bosses in order with the stage each one belongs to. To move a boss, edit its `stage`. To rename one, change its `boss` value and rename its folder to match, without spaces because the name becomes part of the item name in code. Then run the `status` command.
+`roster.json` lists the bosses in order with the stage each one belongs to. To move a boss, edit its `stage`. To rename one, change its `boss` value and rename its folder to match, without spaces because the name becomes part of the item name in code. If a boss does not have a weapon, add it to that boss's `skip` list, such as `"skip": ["HeavyBowgun"]`, and delete its canvas; the progress table then shows –. Then run the `status` command.
 
 ## Put finished sprites in the mod
 

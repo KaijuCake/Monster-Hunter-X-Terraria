@@ -1,5 +1,5 @@
 [
-  {"boss": "Rathalos", "stage": "Pre-Hardmode"},
+  {"boss": "Rathalos", "stage": "Pre-Hardmode", "skip": ["HeavyBowgun"]},
   {"boss": "Diablos", "stage": "Pre-Hardmode"},
   {"boss": "Lagiacrus", "stage": "Pre-Hardmode"},
   {"boss": "Zinogre", "stage": "Hardmode"},
