@@ -67,7 +67,7 @@ public sealed class GreatSwordHeld : ModProjectile
     private int Direction => MathF.Cos(aim) >= 0f ? 1 : -1;
     private int ChargeLevel => GreatSwordBalance.ChargeLevel(Charge);
     private int WindUpTicks => step == SlashStep.True ? 18 : step == SlashStep.Heavy ? 9 : 7;
-    private int RecoveryTicks => step == SlashStep.True ? 30 : 18;
+    private int RecoveryTicks => GreatSwordBalance.RecoveryTicks(step);
     private float Reach => (Weapon?.BladeLength ?? 100f) * Projectile.scale;
 
     private bool Dangerous => Current switch
