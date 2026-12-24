@@ -66,3 +66,14 @@ for (int i = 0; i < 3; i++)
     Check(Rate(GreatSwordBalance.MaxCharge) > Rate(i) * 1.5f, "a full charge beats quicker swings");
 }
 System.Console.WriteLine("Greatsword smoke checks passed.");
+
+foreach (float distance in new[] { 100f, 400f, 900f })
+    for (int roll = 0; roll < 12; roll++)
+    {
+        WyvernMove move = WyvernBalance.Choose(distance, WyvernMove.TalonDive, roll);
+        Check(move is > WyvernMove.Roar and < WyvernMove.Toppled, "only attacks are picked");
+        Check(WyvernBalance.Choose(distance, move, roll) != move, "no attack repeats");
+    }
+Check(WyvernBalance.ToppleAt(1000, 1) > WyvernBalance.ToppleAt(1000, 0) &&
+    WyvernBalance.ToppleAt(1000, 99) <= 300, "topples get harder, up to a limit");
+System.Console.WriteLine("Wyvern smoke checks passed.");
