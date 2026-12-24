@@ -1,0 +1,17 @@
+name: Check mod
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet run --project tests
+      - run: |
+          curl -fsSL https://github.com/tModLoader/tModLoader/releases/download/v2026.10.3.1/tModLoader.zip -o "$RUNNER_TEMP/tml.zip"
+          unzip -q "$RUNNER_TEMP/tml.zip" -d "$RUNNER_TEMP/tml"
+          dotnet build MHMod.csproj -p:BuildMod=false -p:TmlTargets="$RUNNER_TEMP/tml/tMLMod.targets"

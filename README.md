@@ -1,0 +1,44 @@
+# Monster Hunter X Terraria
+
+A tModLoader foundation for ranked hunts. This starter builds a mod with a Weapon Special binding (Mouse4). It adds no playable bosses, items or audiovisual assets yet.
+
+## Develop locally
+
+Install the .NET 8 SDK and launch stable tModLoader once. From its ModSources directory run:
+
+```sh
+git clone https://github.com/KaijuCake/Monster-Hunter-X-Terraria.git MHMod
+cd MHMod
+dotnet run --project tests
+dotnet build MHMod.csproj
+```
+
+Keep the folder name MHMod so the internal mod name matches the assembly. The normal build imports the parent tModLoader.targets and packages the mod. Use Build + Reload in Develop Mods and check Controls for Weapon Special.
+
+For standalone compilation, extract tModLoader v2026.10.3.1 outside the checkout and run:
+
+```sh
+dotnet build MHMod.csproj -p:BuildMod=false -p:TmlTargets="/absolute/path/to/tMLMod.targets"
+```
+
+## Parallel work
+
+Claim one row per branch. Keep the shared contracts stable and coordinate changes to MHMod.cs, Core and localization with the integrator. Paths for planned content can be created when needed.
+
+| Area | Owner paths | First acceptance check |
+| --- | --- | --- |
+| Encounter integration | Common/MHGlobalNPC.cs, Common/Hunts/ | A dedicated summon during a matching live boss starts one server-owned intro. Ordinary spawns stay unchanged. |
+| Presentation | Common/CutsceneSystem.cs, Effects/ | Camera and input restore on completion, death and cancellation. Dedicated servers skip visuals. |
+| Boss AI | Content/Bosses/ | One original test boss synchronizes attack, timer, enrage and sever state using ai slots 0–3. |
+| Rewards | Common/Rewards/, Content/Materials/ | One victory grants host loot, progression credit and rank materials once. Despawn grants nothing. |
+| Equipment | Content/Items/, Common/Players/ | Route primary, secondary and Special to one held weapon. Verify six levels and armor recipes. |
+| Support | Content/Support/, UI/ | Prototype upgradeable companions, decorations, horns and food independently of combat. |
+
+## Integration order
+
+1. Start with a single host and non-consumable test summon. The server selects the spec and validates the host, player, item and milestone before calling TryAmbush. The current helper checks rank and held item only after basic entity checks.
+2. Hand off the Hunt instance and host identity to a world coordinator before removing the host. The per-NPC component alone cannot survive replacement. Sync intro timing to clients and call BeginFight once. Cancel on failed spawn or wipe.
+3. Gate reward resolution on TryComplete. Test vanilla progression and loot in single player and with two clients, including disconnect and refight. Avoid granting host rewards during the intro.
+4. Expand to three pre-hardmode, four hardmode and five post-Moon Lord encounters. Rank follows the world at hunt start. The draft maps weapon levels 1–2, 3–4 and 5–6 to Low, High and Master. Individual milestones and balance remain content decisions.
+
+Run the smoke project and compile before merging. Smoke checks cover the pure state machine and progression only. Report in-game validation separately.

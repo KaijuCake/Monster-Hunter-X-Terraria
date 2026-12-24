@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <TmlTargets Condition="'$(TmlTargets)' == ''">../tModLoader.targets</TmlTargets>
+  </PropertyGroup>
+  <Import Project="$(TmlTargets)" />
+  <ItemGroup>
+    <Compile Remove="tests/**/*.cs" />
+  </ItemGroup>
+</Project>

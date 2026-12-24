@@ -1,0 +1,8 @@
+.harness/
+bin/
+obj/
+.vs/
+.idea/
+*.user
+*.tmod
+.tml/
