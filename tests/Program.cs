@@ -58,3 +58,14 @@ Check(GreatSwordBalance.ChargeLevel(0) == 0 && GreatSwordBalance.ChargeLevel(Gre
 Check(GreatSwordBalance.ParryTicks(GreatSwordBalance.MaxCharge) == 5 &&
     GreatSwordBalance.ParryTicks(GreatSwordBalance.MaxCharge - 1) == 0, "parry needs a full charge");
 System.Console.WriteLine("Greatsword smoke checks passed.");
+
+foreach (float distance in new[] { 100f, 400f, 900f })
+    for (int roll = 0; roll < 12; roll++)
+    {
+        WyvernMove move = WyvernBalance.Choose(distance, WyvernMove.TalonDive, roll);
+        Check(move is > WyvernMove.Roar and < WyvernMove.Toppled, "only attacks are picked");
+        Check(WyvernBalance.Choose(distance, move, roll) != move, "no attack repeats");
+    }
+Check(WyvernBalance.ToppleAt(1000, 1) > WyvernBalance.ToppleAt(1000, 0) &&
+    WyvernBalance.ToppleAt(1000, 99) <= 300, "topples get harder, up to a limit");
+System.Console.WriteLine("Wyvern smoke checks passed.");

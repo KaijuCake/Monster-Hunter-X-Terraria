@@ -21,7 +21,13 @@ Mods: {
 			}
 		}
 
-		Projectiles.GreatSwordHeld.DisplayName: Greatsword
+		NPCs.Rathalos.DisplayName: Rathalos
+
+		Projectiles: {
+			GreatSwordHeld.DisplayName: Greatsword
+			RathalosFireball.DisplayName: Fireball
+			RathalosGroundFire.DisplayName: Burning Ground
+		}
 
 		GreatSword: {
 			HeavyReady: Heavy Slash ready!
