@@ -37,6 +37,8 @@ public sealed class GreatSwordHeld : ModProjectile
     private const int RisingTicks = 18;
     private const int TackleTicks = 26;
     private const int TackleWindUp = 4;
+    private const int TackleFromRest = 15;
+    private const int HeavyFooted = 36;
     private const int TrailLength = 8;
 
     private Move Current { get => (Move)(int)Projectile.ai[0]; set => Projectile.ai[0] = (float)value; }
@@ -48,6 +50,7 @@ public sealed class GreatSwordHeld : ModProjectile
     private float poseFrom = ShoulderPose;
     private float offset = ShoulderPose;
     private bool resumeCharge;
+    private float restDone;
     private bool parried;
     private int parryLeft;
     private bool leaning;
@@ -57,6 +60,9 @@ public sealed class GreatSwordHeld : ModProjectile
     private readonly float[] trail = new float[TrailLength];
 
     public bool IsTackling => Projectile.active && Current == Move.Tackle;
+    /// <summary>Late in the rest between swings, the player moves at full speed again.</summary>
+    public bool CanWalk => Projectile.active && Current == Move.Recovery && Timer > HeavyFooted;
+
     /// <summary>The True slash floats toward the cursor from its opening cut until the slam lands.</summary>
     public bool IsTumbling => Projectile.active && step == SlashStep.True && Current is Move.Opener or Move.Slash &&
         !Owner.mount.Active && Owner.grappling[0] < 0;
@@ -229,7 +235,7 @@ public sealed class GreatSwordHeld : ModProjectile
 
             case Move.Recovery:
                 offset = poseFrom;
-                if (local && Timer >= RecoveryTicks * 0.4f && TryTackle(false)) break;
+                if (local && Timer >= TackleFromRest && TryTackle(false)) break;
                 if (local && Timer >= RecoveryTicks) NextMove();
                 break;
         }
@@ -269,6 +275,7 @@ public sealed class GreatSwordHeld : ModProjectile
     {
         if (!Owner.controlUseTile || !Owner.GetModPlayer<GreatSwordPlayer>().CanTackle) return false;
         resumeCharge = keepCharge;
+        restDone = Current == Move.Recovery ? Timer : 0f;
         aim = Main.MouseWorld.X >= Owner.Center.X ? 0f : MathHelper.Pi;
         Enter(Move.Tackle);
         return true;
@@ -295,6 +302,13 @@ public sealed class GreatSwordHeld : ModProjectile
             step = Owner.GetModPlayer<GreatSwordPlayer>().Combo.Step;
             aim = CursorAngle();
             Enter(Move.Charge);
+        }
+        else if (restDone > 0f && restDone + TackleTicks < RecoveryTicks)
+        {
+            // Tackling out of a rest does not skip the rest of it.
+            float rested = restDone + TackleTicks;
+            Enter(Move.Recovery);
+            Timer = rested;
         }
         else NextMove();
     }
@@ -495,7 +509,10 @@ public sealed class GreatSwordHeld : ModProjectile
     public override void OnHitNPC(NPC target, NPC.HitInfo hit, int damageDone)
     {
         if (Current != Move.Tackle) Weapon?.ApplyElement(target);
-        hitStop = Math.Max(hitStop, Current == Move.Slash ? 3 + 2 * (int)step : 3);
+        // A full charge bites deeper, with a longer pause on impact.
+        int pause = Current == Move.Slash ? 3 + 2 * (int)step : 3;
+        if (Current == Move.Slash && ChargeLevel == GreatSwordBalance.MaxCharge) pause += 3;
+        hitStop = Math.Max(hitStop, pause);
         Projectile.netUpdate = true;
 
         if (Current != Move.Slash) return;

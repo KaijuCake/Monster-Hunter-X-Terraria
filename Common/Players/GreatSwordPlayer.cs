@@ -45,7 +45,7 @@ public sealed class GreatSwordPlayer : ModPlayer
 
     public override void PostUpdateRunSpeeds()
     {
-        if (ActiveMove is not { } move || move.IsTackling) return;
+        if (ActiveMove is not { } move || move.IsTackling || move.CanWalk) return;
         float speed = move.IsCharging ? 0.5f : 0.35f;
         Player.maxRunSpeed *= speed;
         Player.accRunSpeed *= speed;

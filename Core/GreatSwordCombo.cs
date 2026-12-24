@@ -59,12 +59,13 @@ public static class GreatSwordBalance
     public static int ChargeLevel(float ticks) =>
         System.Math.Clamp((int)(ticks / TicksPerCharge), 0, MaxCharge);
 
+    /// <summary>Quick swings are weak on purpose, so that a full charge is worth the wait.</summary>
     public static float ChargeDamage(int level) => level switch
     {
-        <= 0 => 1f,
-        1 => 1.4f,
-        2 => 1.9f,
-        _ => 2.6f
+        <= 0 => 0.6f,
+        1 => 0.9f,
+        2 => 1.5f,
+        _ => 3.2f
     };
 
     public static float StepDamage(SlashStep step) => step switch
@@ -79,9 +80,9 @@ public static class GreatSwordBalance
     /// </summary>
     public static int RecoveryTicks(SlashStep step) => step switch
     {
-        SlashStep.Charged => 36,
-        SlashStep.Heavy => 42,
-        _ => 54
+        SlashStep.Charged => 86,
+        SlashStep.Heavy => 100,
+        _ => 145
     };
 
     /// <summary>Frames after release in which the upswing can catch an attack. Needs a full charge.</summary>

@@ -58,4 +58,11 @@ Check(GreatSwordBalance.ChargeLevel(0) == 0 && GreatSwordBalance.ChargeLevel(Gre
     GreatSwordBalance.ChargeLevel(9999) == GreatSwordBalance.MaxCharge, "charge levels");
 Check(GreatSwordBalance.ParryTicks(GreatSwordBalance.MaxCharge) == 5 &&
     GreatSwordBalance.ParryTicks(GreatSwordBalance.MaxCharge - 1) == 0, "parry needs a full charge");
+for (int i = 0; i < 3; i++)
+{
+    // Damage per tick for a whole attack: charge, a 14 tick swing, then the rest.
+    float Rate(int level) => GreatSwordBalance.ChargeDamage(level) /
+        (level * GreatSwordBalance.TicksPerCharge + 14 + GreatSwordBalance.RecoveryTicks(SlashStep.Charged));
+    Check(Rate(GreatSwordBalance.MaxCharge) > Rate(i) * 1.5f, "a full charge beats quicker swings");
+}
 System.Console.WriteLine("Greatsword smoke checks passed.");

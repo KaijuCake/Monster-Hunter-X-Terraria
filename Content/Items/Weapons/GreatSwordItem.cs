@@ -27,7 +27,7 @@ public abstract class GreatSwordItem : MHWeapon
         Item.DamageType = DamageClass.Melee;
         Item.useStyle = ItemUseStyleID.Shoot;
         // Only sets the speed shown in the tooltip. The held projectile times every move.
-        Item.useTime = Item.useAnimation = 50;
+        Item.useTime = Item.useAnimation = 100;
         Item.autoReuse = true;
         Item.noMelee = true;
         Item.noUseGraphic = true;
