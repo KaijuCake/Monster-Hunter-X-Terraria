@@ -58,11 +58,7 @@ def export(roster):
     count = 0
     for entry in roster:
         boss = entry["boss"]
-        sprites = load(boss)
-        if sprites and re.fullmatch(r"Boss\d\d", boss):
-            print(f"Skipped {boss}: give it its monster name first (see Art/Weapons/README.md).")
-            continue
-        for name, image in sprites.items():
+        for name, image in load(boss).items():
             target = OUT / boss / f"{boss}{name}.png"
             target.parent.mkdir(parents=True, exist_ok=True)
             image.resize((image.width * 2, image.height * 2), Image.Resampling.NEAREST).save(target)

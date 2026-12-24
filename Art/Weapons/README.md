@@ -5,7 +5,7 @@ There are 12 bosses with 8 weapons each, so 96 base sprites before upgrades. Eve
 ## Draw a sprite
 
 1. Pick an empty box in the progress table and tell the others you are taking it.
-2. Open the canvas, such as `Boss01/GreatSword.png`, in Aseprite, Piskel, GIMP or any pixel art editor.
+2. Open the canvas, such as `Rathalos/GreatSword.png`, in Aseprite, Piskel, GIMP or any pixel art editor.
 3. Put the matching image from `Templates/` on a layer underneath. The grey shape shows the direction and rough size, and the red pixels show where the hand goes. Hide or delete that layer before saving.
 4. Draw at normal size and save over the same PNG. Do not scale it up, because the export step doubles it to match Terraria's chunky 2×2 pixels.
 5. Run `python tools/weapon_sprites.py status` from the repository root to tick the box, then commit.
@@ -48,23 +48,23 @@ Any level from `_Lv2` to `_Lv6` works, and a weapon only needs files for the lev
 
 | Boss | Stage | GreatSword | LongSword | DualBlades | Gunlance | HeavyBowgun | LightBowgun | Bow | InsectGlaive |
 | --- | --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
-| [Boss01](Boss01/) | Pre-Hardmode | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| [Boss02](Boss02/) | Pre-Hardmode | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| [Boss03](Boss03/) | Pre-Hardmode | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| [Boss04](Boss04/) | Hardmode | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| [Boss05](Boss05/) | Hardmode | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| [Boss06](Boss06/) | Hardmode | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| [Boss07](Boss07/) | Hardmode | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| [Boss08](Boss08/) | Post-Moon Lord | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| [Boss09](Boss09/) | Post-Moon Lord | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| [Boss10](Boss10/) | Post-Moon Lord | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| [Boss11](Boss11/) | Post-Moon Lord | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| [Boss12](Boss12/) | Post-Moon Lord | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| [Rathalos](Rathalos/) | Pre-Hardmode | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| [Diablos](Diablos/) | Pre-Hardmode | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| [Lagiacrus](Lagiacrus/) | Pre-Hardmode | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| [Zinogre](Zinogre/) | Hardmode | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| [GoreMagala](GoreMagala/) | Hardmode | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| [Brachydios](Brachydios/) | Hardmode | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| [Nergigante](Nergigante/) | Hardmode | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| [Teostra](Teostra/) | Post-Moon Lord | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| [KushalaDaora](KushalaDaora/) | Post-Moon Lord | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| [Kirin](Kirin/) | Post-Moon Lord | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| [Alatreon](Alatreon/) | Post-Moon Lord | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| [Fatalis](Fatalis/) | Post-Moon Lord | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 <!-- progress:end -->
 
-## Name a boss
+## Change a boss or its stage
 
-`Boss01` to `Boss12` are stand-ins until the monsters are chosen. To name one, rename its folder and change the matching `boss` value in `roster.json`. Use a name without spaces, such as `MyMonster`, because it also becomes part of the item name in code. Then run the `status` command.
+`roster.json` lists the bosses in order with the stage each one belongs to. To move a boss, edit its `stage`. To rename one, change its `boss` value and rename its folder to match, without spaces because the name becomes part of the item name in code. Then run the `status` command.
 
 ## Put finished sprites in the mod
 
@@ -73,4 +73,4 @@ pip install pillow
 python tools/weapon_sprites.py export
 ```
 
-This writes doubled copies to `Content/Items/Weapons/<Boss>/<Boss><Weapon>.png`, where tModLoader finds the base look automatically for an item class of the same name in the matching namespace. Upgraded looks keep their `_Lv` ending. Bosses that still have a stand-in name are skipped. The `Art` folder itself is left out of the built mod.
+This writes doubled copies to `Content/Items/Weapons/<Boss>/<Boss><Weapon>.png`, where tModLoader finds the base look automatically for an item class of the same name in the matching namespace. Upgraded looks keep their `_Lv` ending. The `Art` folder itself is left out of the built mod.
