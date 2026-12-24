@@ -44,11 +44,11 @@ Any level from `_Lv2` to `_Lv6` works, and a weapon only needs files for the lev
 ## Progress
 
 <!-- progress:start -->
-0 of 96 base sprites started, plus 0 upgrade sprites.
+1 of 96 base sprites started, plus 0 upgrade sprites.
 
 | Boss | Stage | GreatSword | LongSword | DualBlades | Gunlance | HeavyBowgun | LightBowgun | Bow | InsectGlaive |
 | --- | --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
-| [Rathalos](Rathalos/) | Pre-Hardmode | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| [Rathalos](Rathalos/) | Pre-Hardmode | ✅ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | [Diablos](Diablos/) | Pre-Hardmode | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | [Lagiacrus](Lagiacrus/) | Pre-Hardmode | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | [Zinogre](Zinogre/) | Hardmode | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
