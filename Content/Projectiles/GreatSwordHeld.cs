@@ -117,7 +117,8 @@ public sealed class GreatSwordHeld : ModProjectile
 
         Projectile.timeLeft = 60;
         if (parryLeft > 0) parryLeft--;
-        if (Projectile.owner == Main.myPlayer && (IsCharging || IsTumbling && !Dangerous || Current == Move.Opener))
+        if (Projectile.owner == Main.myPlayer && (IsCharging || IsTumbling && !Dangerous || Current == Move.Opener ||
+            IsTackling && Owner.wingsLogic > 0))
             TrackCursor();
 
         previousAngle = Projectile.rotation;
@@ -139,7 +140,7 @@ public sealed class GreatSwordHeld : ModProjectile
         {
             step = Owner.GetModPlayer<GreatSwordPlayer>().Combo.Step;
             if (Current != Move.Tackle) aim = CursorAngle();
-            else aim = Main.MouseWorld.X >= Owner.Center.X ? 0f : MathHelper.Pi;
+            else aim = TackleAngle();
             Projectile.netUpdate = true;
         }
         offset = poseFrom = Current switch
@@ -276,22 +277,23 @@ public sealed class GreatSwordHeld : ModProjectile
         if (!Owner.controlUseTile || !Owner.GetModPlayer<GreatSwordPlayer>().CanTackle) return false;
         resumeCharge = keepCharge;
         restDone = Current == Move.Recovery ? Timer : 0f;
-        aim = Main.MouseWorld.X >= Owner.Center.X ? 0f : MathHelper.Pi;
+        aim = TackleAngle();
         Enter(Move.Tackle);
         return true;
     }
+
+    /// <summary>Wings let the tackle fly at the cursor. Without them it goes straight ahead.</summary>
+    private float TackleAngle() =>
+        Owner.wingsLogic > 0 ? CursorAngle() : Main.MouseWorld.X >= Owner.Center.X ? 0f : MathHelper.Pi;
 
     private void TackleStarted() =>
         SoundEngine.PlaySound(SoundID.DD2_MonkStaffSwing with { Pitch = -0.3f }, Owner.Center);
 
     private void AdvanceTackle(bool local)
     {
-        float burst = MathHelper.Clamp((Timer - TackleWindUp) / (TackleTicks - TackleWindUp), 0f, 1f);
         offset = MathHelper.Lerp(poseFrom, CarryPose, Ease(Timer / TackleWindUp));
         if (!local) return;
 
-        if (Owner.grappling[0] < 0 && !Owner.mount.Active)
-            Owner.velocity.X = Direction * (Timer < TackleWindUp ? 1f : MathHelper.Lerp(10.5f, 1.5f, burst));
         if (Timer < TackleTicks) return;
 
         Owner.GetModPlayer<GreatSwordPlayer>().StartTackleCooldown();
@@ -327,9 +329,9 @@ public sealed class GreatSwordHeld : ModProjectile
     private void TrackCursor()
     {
         float target = CursorAngle();
-        if (Current == Move.Slash)
+        if (Current is Move.Slash or Move.Tackle)
         {
-            // The roll cannot turn around halfway, so keep the aim on the side it started.
+            // These cannot turn around halfway, so keep the aim on the side it started.
             float side = Direction > 0 ? 0f : MathHelper.Pi;
             target = side + MathHelper.Clamp(MathHelper.WrapAngle(target - side), -1.5f, 1.5f);
         }
@@ -398,11 +400,12 @@ public sealed class GreatSwordHeld : ModProjectile
         Projectile.rotation += player.fullRotation;
     }
 
-    /// <summary>Replaces gravity and running while the True slash is out.</summary>
-    public void CarryThroughTumble()
+    /// <summary>Replaces gravity and running during the tackle and the True slash.</summary>
+    public void CarryThroughMove()
     {
-        if (!IsTumbling) return;
         Player player = Owner;
+        bool tackling = IsTackling && !player.mount.Active && player.grappling[0] < 0;
+        if (!tackling && !IsTumbling) return;
         player.fallStart = (int)(player.position.Y / 16f);
         if (hitStop > 0)
         {
@@ -410,11 +413,18 @@ public sealed class GreatSwordHeld : ModProjectile
             return;
         }
 
+        bool atCursor = Projectile.owner == Main.myPlayer && Main.MouseWorld.Distance(player.MountedCenter) < 20f;
+        if (tackling)
+        {
+            float burst = MathHelper.Clamp((Timer - TackleWindUp) / (TackleTicks - TackleWindUp), 0f, 1f);
+            float drive = Timer < TackleWindUp ? 1f : MathHelper.Lerp(10.5f, 1.5f, burst);
+            player.velocity = atCursor && player.wingsLogic > 0 ? Vector2.Zero : aim.ToRotationVector2() * drive;
+            return;
+        }
+
         // A short lift during the opening cut leaves room to roll, then the cursor steers.
         float speed = Current == Move.Opener ? 2f : Timer < WindUpTicks ? 5.5f : 3.5f;
-        bool arrived = EnemyAhead(player) ||
-            Projectile.owner == Main.myPlayer && Main.MouseWorld.Distance(player.MountedCenter) < 20f;
-        player.velocity = arrived ? Vector2.Zero : aim.ToRotationVector2() * speed;
+        player.velocity = atCursor || EnemyAhead(player) ? Vector2.Zero : aim.ToRotationVector2() * speed;
         if (Current == Move.Opener) player.velocity.Y -= 1.6f * player.gravDir;
     }
 
@@ -465,7 +475,7 @@ public sealed class GreatSwordHeld : ModProjectile
             // Only the shoulder hits, not the sword on the back.
             Rectangle body = Owner.Hitbox;
             body.Inflate(10, 2);
-            body.X += Direction * 10;
+            body.Offset((aim.ToRotationVector2() * 10f).ToPoint());
             return body.Intersects(targetHitbox);
         }
 

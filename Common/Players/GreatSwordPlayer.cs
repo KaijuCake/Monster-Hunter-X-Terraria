@@ -52,7 +52,7 @@ public sealed class GreatSwordPlayer : ModPlayer
     }
 
     // Runs after gravity and jumping, right before the player moves.
-    public override void PreUpdateMovement() => ActiveMove?.CarryThroughTumble();
+    public override void PreUpdateMovement() => ActiveMove?.CarryThroughMove();
 
     public override void ModifyHurt(ref Player.HurtModifiers modifiers)
     {
