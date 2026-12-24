@@ -24,3 +24,31 @@ Check(!hunt.BeginFight(), "cancelled intro");
 Check(hunt.TryStart(spec, 10, 20, Rank.Master) && hunt.ActiveRank == Rank.Master, "refight");
 Check(hunt.BeginFight() && hunt.TryComplete() && !hunt.TryComplete(), "single reward");
 System.Console.WriteLine("Hunt smoke checks passed.");
+
+var combo = new GreatSwordCombo();
+void Slash(bool hit)
+{
+    combo.BeginSlash();
+    if (hit) combo.RegisterHit();
+    combo.EndSlash();
+}
+Slash(false);
+Check(combo.Step == SlashStep.Charged, "a miss unlocks nothing");
+Slash(true);
+Check(combo.Step == SlashStep.Heavy, "a hit unlocks Heavy");
+Slash(false);
+Check(combo.Step == SlashStep.Heavy, "a miss keeps Heavy");
+combo.BeginSlash();
+Check(combo.RegisterHit() && !combo.RegisterHit(), "one unlock per slash");
+combo.EndSlash();
+Check(combo.Step == SlashStep.True, "a hit unlocks True");
+Slash(false);
+Check(combo.Step == SlashStep.Charged, "True ends the chain");
+Slash(true);
+for (int i = 1; i < GreatSwordCombo.WindowTicks; i++) combo.TickIdle();
+Check(combo.Step == SlashStep.Heavy, "chain waits");
+combo.TickIdle();
+Check(combo.Step == SlashStep.Charged, "chain expires");
+Check(GreatSwordBalance.ChargeLevel(0) == 0 && GreatSwordBalance.ChargeLevel(GreatSwordBalance.TicksPerCharge) == 1 &&
+    GreatSwordBalance.ChargeLevel(9999) == GreatSwordBalance.MaxCharge, "charge levels");
+System.Console.WriteLine("Greatsword smoke checks passed.");

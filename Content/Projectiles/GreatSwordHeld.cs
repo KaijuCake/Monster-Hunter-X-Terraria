@@ -1,0 +1,520 @@
+using System;
+using System.IO;
+using MHMod.Common.Players;
+using MHMod.Content.Items.Weapons;
+using MHMod.Core;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using Terraria;
+using Terraria.Audio;
+using Terraria.GameContent;
+using Terraria.Graphics.CameraModifiers;
+using Terraria.ID;
+using Terraria.Localization;
+using Terraria.ModLoader;
+
+namespace MHMod.Content.Projectiles;
+
+/// <summary>
+/// The greatsword while it is in use. One projectile lives through a whole chain of moves. Its owner
+/// decides when a move changes; everyone else replays the synced move.
+/// </summary>
+public sealed class GreatSwordHeld : ModProjectile
+{
+    public enum Move { Charge, Opener, Slash, Recovery, Tackle, RisingCharge, Rising }
+
+    // Blade angles in degrees, relative to the aim. Negative is above it, positive below.
+    private const float ShoulderPose = -155f;
+    private const float OverheadPose = -170f;
+    private const float SlashEnd = 75f;
+    private const float LowPose = 130f;
+    private const float RisingEnd = -125f;
+    private const float GuardPose = -65f;
+
+    private const int OpenerTicks = 12;
+    private const int SwingTicks = 13;
+    private const int RisingTicks = 18;
+    private const int TackleTicks = 26;
+    private const int TrailLength = 8;
+
+    private Move Current { get => (Move)(int)Projectile.ai[0]; set => Projectile.ai[0] = (float)value; }
+    private ref float Timer => ref Projectile.ai[1];
+    private ref float Charge => ref Projectile.ai[2];
+
+    private SlashStep step;
+    private float aim;
+    private float poseFrom = ShoulderPose;
+    private float offset = ShoulderPose;
+    private bool resumeCharge;
+    private bool parried;
+    private bool started;
+    private int hitStop;
+    private float previousAngle;
+    private readonly float[] trail = new float[TrailLength];
+
+    public bool IsTackling => Projectile.active && Current == Move.Tackle;
+    public bool IsCharging => Projectile.active && Current is Move.Charge or Move.RisingCharge;
+
+    private Player Owner => Main.player[Projectile.owner];
+    private GreatSwordItem? Weapon => Owner.HeldItem.ModItem as GreatSwordItem;
+    private int Direction => MathF.Cos(aim) >= 0f ? 1 : -1;
+    private int ChargeLevel => GreatSwordBalance.ChargeLevel(Charge);
+    private int WindUpTicks => step == SlashStep.True ? 18 : step == SlashStep.Heavy ? 9 : 7;
+    private int RecoveryTicks => step == SlashStep.True ? 30 : 18;
+    private float Reach => (Weapon?.BladeLength ?? 100f) * Projectile.scale;
+
+    private bool Dangerous => Current switch
+    {
+        Move.Opener or Move.Rising or Move.Tackle => true,
+        Move.Slash => Timer >= WindUpTicks,
+        _ => false
+    };
+
+    // The item sprite is drawn instead, so this projectile needs no picture of its own.
+    public override string Texture => "Terraria/Images/Item_" + ItemID.Bone;
+
+    public override void SetDefaults()
+    {
+        Projectile.width = Projectile.height = 24;
+        Projectile.DamageType = DamageClass.Melee;
+        Projectile.friendly = true;
+        Projectile.penetrate = -1;
+        Projectile.tileCollide = false;
+        Projectile.ignoreWater = true;
+        Projectile.ownerHitCheck = true;
+        Projectile.usesLocalNPCImmunity = true;
+        Projectile.localNPCHitCooldown = -1;
+        Projectile.netImportant = true;
+        Projectile.timeLeft = 60;
+    }
+
+    public override bool ShouldUpdatePosition() => false;
+
+    public override void AI()
+    {
+        Player player = Owner;
+        if (!player.active || player.dead || player.CCed || player.noItems || Weapon is not { } weapon)
+        {
+            Projectile.Kill();
+            return;
+        }
+
+        if (!started) Start();
+
+        Projectile.timeLeft = 60;
+        if (Projectile.owner == Main.myPlayer && Current is Move.Charge or Move.RisingCharge) TrackCursor();
+
+        previousAngle = Projectile.rotation;
+        if (hitStop > 0) hitStop--;
+        else Advance();
+        if (!Projectile.active) return;
+
+        Projectile.scale = player.GetAdjustedItemScale(weapon.Item) *
+            (Current == Move.Slash && step == SlashStep.True ? 1.25f : step == SlashStep.Heavy ? 1.1f : 1f);
+        Hold(player);
+        Effects();
+    }
+
+    private void Start()
+    {
+        started = true;
+        aim = Owner.direction > 0 ? 0f : MathHelper.Pi;
+        if (Projectile.owner == Main.myPlayer)
+        {
+            step = Owner.GetModPlayer<GreatSwordPlayer>().Combo.Step;
+            if (Current != Move.Tackle) aim = CursorAngle();
+            else aim = Main.MouseWorld.X >= Owner.Center.X ? 0f : MathHelper.Pi;
+            Projectile.netUpdate = true;
+        }
+        offset = poseFrom = Current switch
+        {
+            Move.RisingCharge => LowPose,
+            Move.Tackle => GuardPose,
+            _ => ShoulderPose
+        };
+        previousAngle = Projectile.rotation = BladeAngle;
+        Array.Fill(trail, Projectile.rotation);
+        if (Current == Move.Tackle) TackleStarted();
+    }
+
+    private void Enter(Move next)
+    {
+        poseFrom = offset;
+        Current = next;
+        Timer = 0f;
+        parried = false;
+        Array.Clear(Projectile.localNPCImmunity);
+        if (Projectile.owner == Main.myPlayer && Weapon is { } weapon)
+        {
+            Projectile.damage = Owner.GetWeaponDamage(weapon.Item);
+            Projectile.netUpdate = true;
+        }
+
+        switch (next)
+        {
+            case Move.Opener:
+            case Move.Rising:
+                SoundEngine.PlaySound(SoundID.Item1 with { Pitch = -0.4f }, Owner.Center);
+                break;
+            case Move.Tackle:
+                TackleStarted();
+                break;
+        }
+    }
+
+    private void Advance()
+    {
+        bool local = Projectile.owner == Main.myPlayer;
+        float speed = Owner.GetTotalAttackSpeed(DamageClass.Melee);
+        Timer += Current == Move.Tackle ? 1f : speed;
+
+        switch (Current)
+        {
+            case Move.Charge:
+            case Move.RisingCharge:
+                AdvanceCharge(local, speed);
+                break;
+
+            case Move.Opener:
+                offset = MathHelper.Lerp(poseFrom, 50f, Ease(Timer / OpenerTicks));
+                if (local && Timer >= OpenerTicks) Enter(Move.Slash);
+                break;
+
+            case Move.Slash:
+                if (Timer < WindUpTicks)
+                {
+                    offset = MathHelper.Lerp(poseFrom, OverheadPose, Ease(Timer / WindUpTicks));
+                    break;
+                }
+                if (Timer - speed < WindUpTicks)
+                    SoundEngine.PlaySound(SoundID.Item71 with { Pitch = -0.5f - 0.1f * (int)step }, Owner.Center);
+                float swing = MathHelper.Clamp((Timer - WindUpTicks) / SwingTicks, 0f, 1f);
+                offset = MathHelper.Lerp(OverheadPose, SlashEnd, MathF.Pow(swing, 1.8f));
+                if (Timer < WindUpTicks + SwingTicks) break;
+                if (step == SlashStep.True) Slam();
+                if (local)
+                {
+                    Owner.GetModPlayer<GreatSwordPlayer>().Combo.EndSlash();
+                    Charge = 0f;
+                    Enter(Move.Recovery);
+                }
+                break;
+
+            case Move.Rising:
+                offset = MathHelper.Lerp(poseFrom, RisingEnd, 1f - MathF.Pow(1f - MathHelper.Clamp(Timer / RisingTicks, 0f, 1f), 2f));
+                if (local && Timer >= RisingTicks)
+                {
+                    Charge = 0f;
+                    Enter(Move.Recovery);
+                }
+                break;
+
+            case Move.Tackle:
+                AdvanceTackle(local);
+                break;
+
+            case Move.Recovery:
+                offset = poseFrom;
+                if (local && Timer >= RecoveryTicks * 0.4f && TryTackle(false)) break;
+                if (local && Timer >= RecoveryTicks) NextMove();
+                break;
+        }
+    }
+
+    private void AdvanceCharge(bool local, float speed)
+    {
+        int before = ChargeLevel;
+        Charge = Math.Min(Charge + speed, GreatSwordBalance.MaxCharge * GreatSwordBalance.TicksPerCharge);
+        if (ChargeLevel > before) ChargeUp();
+
+        bool rising = Current == Move.RisingCharge;
+        offset = MathHelper.Lerp(poseFrom, rising ? LowPose : ShoulderPose, Ease(Timer / 14f));
+        if (ChargeLevel == GreatSwordBalance.MaxCharge)
+            offset += MathF.Sin(Timer * 1.3f) * 1.5f;
+        if (!local) return;
+
+        if (rising)
+        {
+            if (!MHMod.Special.Current) Enter(Move.Rising);
+            return;
+        }
+        if (TryTackle(true)) return;
+        if (MHMod.Special.JustPressed)
+        {
+            Charge = 0f;
+            Enter(Move.RisingCharge);
+        }
+        else if (!Owner.controlUseItem)
+        {
+            Owner.GetModPlayer<GreatSwordPlayer>().Combo.BeginSlash();
+            Enter(step == SlashStep.True ? Move.Opener : Move.Slash);
+        }
+    }
+
+    private bool TryTackle(bool keepCharge)
+    {
+        if (!Owner.controlUseTile || !Owner.GetModPlayer<GreatSwordPlayer>().CanTackle) return false;
+        resumeCharge = keepCharge;
+        aim = Main.MouseWorld.X >= Owner.Center.X ? 0f : MathHelper.Pi;
+        Enter(Move.Tackle);
+        return true;
+    }
+
+    private void TackleStarted() =>
+        SoundEngine.PlaySound(SoundID.DD2_MonkStaffSwing with { Pitch = -0.3f }, Owner.Center);
+
+    private void AdvanceTackle(bool local)
+    {
+        float progress = MathHelper.Clamp(Timer / TackleTicks, 0f, 1f);
+        offset = MathHelper.Lerp(poseFrom, GuardPose, Ease(Timer / 5f));
+        if (!local) return;
+
+        if (Owner.grappling[0] < 0 && !Owner.mount.Active)
+            Owner.velocity.X = Direction * MathHelper.Lerp(8.5f, 1.5f, progress);
+        if (Timer < TackleTicks) return;
+
+        Owner.GetModPlayer<GreatSwordPlayer>().StartTackleCooldown();
+        if (resumeCharge)
+        {
+            // Back to the same charge. If the button was let go, the slash comes out at once.
+            resumeCharge = false;
+            step = Owner.GetModPlayer<GreatSwordPlayer>().Combo.Step;
+            aim = CursorAngle();
+            Enter(Move.Charge);
+        }
+        else NextMove();
+    }
+
+    /// <summary>Goes on to whatever the player is holding, or puts the sword away.</summary>
+    private void NextMove()
+    {
+        step = Owner.GetModPlayer<GreatSwordPlayer>().Combo.Step;
+        if (MHMod.Special.Current) Enter(Move.RisingCharge);
+        else if (Owner.controlUseItem && !Owner.mouseInterface) Enter(Move.Charge);
+        else Projectile.Kill();
+    }
+
+    private float CursorAngle() => (Main.MouseWorld - Owner.MountedCenter).ToRotation();
+
+    private void TrackCursor()
+    {
+        float target = CursorAngle();
+        if (Math.Abs(MathHelper.WrapAngle(target - aim)) < 0.02f) return;
+        aim = target;
+        if ((int)Timer % 6 == 0) Projectile.netUpdate = true;
+    }
+
+    private float BladeAngle => aim + Direction * MathHelper.ToRadians(offset);
+
+    private void Hold(Player player)
+    {
+        Projectile.rotation = BladeAngle;
+        player.ChangeDir(Direction);
+        player.heldProj = Projectile.whoAmI;
+        player.itemTime = player.itemAnimation = 2;
+
+        float arm = Projectile.rotation - MathHelper.PiOver2;
+        player.SetCompositeArmFront(true, Player.CompositeArmStretchAmount.Full, arm);
+        player.SetCompositeArmBack(true, Player.CompositeArmStretchAmount.ThreeQuarters, arm);
+        Projectile.Center = player.GetFrontHandPosition(Player.CompositeArmStretchAmount.Full, arm);
+
+        for (int i = TrailLength - 1; i > 0; i--) trail[i] = trail[i - 1];
+        trail[0] = Projectile.rotation;
+    }
+
+    /// <summary>Called on the owner's client when a blow is about to land.</summary>
+    public bool TryParry()
+    {
+        if (Current != Move.Rising || parried || Timer > GreatSwordBalance.ParryTicks(ChargeLevel)) return false;
+
+        // Start the upswing over, so the counter always gets its full arc.
+        parried = true;
+        Timer = 0f;
+        hitStop = 10;
+        Array.Clear(Projectile.localNPCImmunity);
+        Projectile.netUpdate = true;
+        ParryEffects();
+        Popup("Parry", Color.Gold);
+        Shake(10f);
+        return true;
+    }
+
+    public override bool? CanDamage() => Dangerous ? null : false;
+
+    public override bool? Colliding(Rectangle projHitbox, Rectangle targetHitbox)
+    {
+        // Check the arc between this tick and the last one, so a fast swing cannot skip a target.
+        const int samples = 6;
+        float turn = MathHelper.WrapAngle(Projectile.rotation - previousAngle);
+        float point = 0f;
+        for (int i = 1; i <= samples; i++)
+        {
+            Vector2 tip = Projectile.Center + (previousAngle + turn * i / samples).ToRotationVector2() * Reach;
+            if (Collision.CheckAABBvLineCollision(targetHitbox.TopLeft(), targetHitbox.Size(),
+                Owner.MountedCenter, tip, 34f * Projectile.scale, ref point))
+                return true;
+        }
+        if (Current != Move.Tackle) return false;
+
+        Rectangle body = Owner.Hitbox;
+        body.Inflate(14, 4);
+        return body.Intersects(targetHitbox);
+    }
+
+    public override void CutTiles()
+    {
+        DelegateMethods.tilecut_0 = Terraria.Enums.TileCuttingContext.AttackProjectile;
+        Utils.PlotTileLine(Projectile.Center, Projectile.Center + Projectile.rotation.ToRotationVector2() * Reach,
+            34f * Projectile.scale, DelegateMethods.CutTiles);
+    }
+
+    public override void ModifyHitNPC(NPC target, ref NPC.HitModifiers modifiers)
+    {
+        float charge = GreatSwordBalance.ChargeDamage(ChargeLevel);
+        modifiers.HitDirectionOverride = Direction;
+        modifiers.SourceDamage *= Current switch
+        {
+            Move.Slash => charge * GreatSwordBalance.StepDamage(step),
+            Move.Opener => charge * GreatSwordBalance.OpenerDamage,
+            Move.Tackle => GreatSwordBalance.TackleDamage,
+            Move.Rising => charge * (parried ? GreatSwordBalance.ParryDamage : 1f),
+            _ => 1f
+        };
+        if (parried || Current == Move.Slash && step == SlashStep.True) modifiers.Knockback *= 1.6f;
+    }
+
+    public override void OnHitNPC(NPC target, NPC.HitInfo hit, int damageDone)
+    {
+        if (Current != Move.Tackle) Weapon?.ApplyElement(target);
+        hitStop = Math.Max(hitStop, Current == Move.Slash ? 3 + 2 * (int)step : 3);
+        Projectile.netUpdate = true;
+
+        if (Current != Move.Slash) return;
+        Shake(3f + 3f * (int)step);
+        if (Owner.GetModPlayer<GreatSwordPlayer>().Combo.RegisterHit())
+            Popup(step == SlashStep.Charged ? "HeavyReady" : "TrueReady",
+                step == SlashStep.Charged ? Color.Orange : Color.OrangeRed);
+    }
+
+    private void Popup(string key, Color color)
+    {
+        if (Projectile.owner == Main.myPlayer)
+            CombatText.NewText(Owner.Hitbox, color, Language.GetTextValue($"Mods.MHMod.GreatSword.{key}"), true);
+    }
+
+    private void Shake(float strength)
+    {
+        if (Projectile.owner == Main.myPlayer && !Main.dedServ)
+            Main.instance.CameraModifiers.Add(new PunchCameraModifier(Owner.Center,
+                Projectile.rotation.ToRotationVector2(), strength, 6f, 14, 1000f, FullName));
+    }
+
+    private void ChargeUp()
+    {
+        SoundEngine.PlaySound(SoundID.MaxMana with { Pitch = -0.4f + 0.3f * ChargeLevel }, Owner.Center);
+        for (int i = 0; i < 10 + 6 * ChargeLevel; i++)
+        {
+            Dust dust = Dust.NewDustPerfect(PointOnBlade(Main.rand.NextFloat(0.3f, 1f)), DustID.Torch,
+                Main.rand.NextVector2Circular(4f, 4f), Scale: 1.2f + 0.3f * ChargeLevel);
+            dust.noGravity = true;
+        }
+    }
+
+    private void ParryEffects()
+    {
+        SoundEngine.PlaySound(SoundID.DD2_MonkStaffGroundImpact with { Pitch = 0.4f }, Owner.Center);
+        for (int i = 0; i < 28; i++)
+        {
+            Dust dust = Dust.NewDustPerfect(PointOnBlade(0.5f), DustID.GoldFlame,
+                (MathHelper.TwoPi * i / 28f).ToRotationVector2() * 7f, Scale: 1.6f);
+            dust.noGravity = true;
+        }
+    }
+
+    private void Slam()
+    {
+        SoundEngine.PlaySound(SoundID.DD2_MonkStaffGroundImpact with { Pitch = -0.4f }, Owner.Center);
+        Shake(9f);
+        for (int i = 0; i < 26; i++)
+            Dust.NewDustPerfect(PointOnBlade(Main.rand.NextFloat(0.5f, 1f)), i % 3 == 0 ? DustID.Smoke : DustID.Torch,
+                Main.rand.NextVector2Circular(6f, 4f) - Vector2.UnitY * 2f, Scale: Main.rand.NextFloat(1.2f, 2f));
+    }
+
+    private void Effects()
+    {
+        if (Main.dedServ) return;
+        if (IsCharging && ChargeLevel > 0)
+            Lighting.AddLight(PointOnBlade(0.6f), Color.OrangeRed.ToVector3() * 0.3f * ChargeLevel);
+
+        bool swinging = Dangerous && Current != Move.Tackle && hitStop == 0;
+        if (swinging || IsCharging && Main.rand.Next(6) < ChargeLevel)
+        {
+            Dust dust = Dust.NewDustPerfect(PointOnBlade(Main.rand.NextFloat(0.4f, 1f)), DustID.Torch,
+                swinging ? Main.rand.NextVector2Circular(2f, 2f) : -Vector2.UnitY * 1.5f, Scale: 1.5f);
+            dust.noGravity = true;
+        }
+        if (Current == Move.Tackle && Owner.velocity.Y == 0f)
+            Dust.NewDustPerfect(Owner.Bottom, DustID.Smoke, new Vector2(-Direction * 2f, -0.5f));
+    }
+
+    private Vector2 PointOnBlade(float along) =>
+        Projectile.Center + Projectile.rotation.ToRotationVector2() * Reach * along;
+
+    private static float Ease(float progress) => MathHelper.SmoothStep(0f, 1f, MathHelper.Clamp(progress, 0f, 1f));
+
+    public override void SendExtraAI(BinaryWriter writer)
+    {
+        writer.Write((byte)step);
+        writer.Write(aim);
+        writer.Write(poseFrom);
+        writer.Write(parried);
+        writer.Write((byte)hitStop);
+    }
+
+    public override void ReceiveExtraAI(BinaryReader reader)
+    {
+        step = (SlashStep)reader.ReadByte();
+        aim = reader.ReadSingle();
+        poseFrom = reader.ReadSingle();
+        bool newParry = reader.ReadBoolean();
+        hitStop = reader.ReadByte();
+        if (newParry && !parried) ParryEffects();
+        parried = newParry;
+    }
+
+    public override bool PreDraw(ref Color lightColor)
+    {
+        if (Weapon is not { } weapon) return false;
+        Main.instance.LoadItem(weapon.Type);
+        Texture2D texture = TextureAssets.Item[weapon.Type].Value;
+
+        // The cutting edge is the sprite's lower right side. Mirror the sprite so that it leads each swing.
+        bool mirror = Direction < 0 != Current is Move.RisingCharge or Move.Rising;
+        Vector2 origin = mirror ? new Vector2(texture.Width - weapon.Grip.X, weapon.Grip.Y) : weapon.Grip;
+        float spriteAngle = mirror ? MathHelper.Pi * 0.75f : MathHelper.PiOver4;
+        SpriteEffects flip = mirror ? SpriteEffects.FlipHorizontally : SpriteEffects.None;
+        Vector2 position = Projectile.Center - Main.screenPosition + Vector2.UnitY * Projectile.gfxOffY;
+
+        void Draw(Vector2 at, float angle, Color color) =>
+            Main.EntitySpriteDraw(texture, at, null, color, angle + spriteAngle, origin, Projectile.scale, flip);
+
+        // Zero alpha makes these layers glow.
+        if (Dangerous && Current != Move.Tackle)
+        {
+            Color streak = parried ? Color.Gold : Color.OrangeRed;
+            streak.A = 0;
+            for (int i = TrailLength - 1; i > 0; i--)
+                Draw(position, trail[i], streak * (0.4f * (1f - i / (float)TrailLength)));
+        }
+        if (IsCharging && ChargeLevel > 0)
+        {
+            Color glow = ChargeLevel == 1 ? Color.Yellow : ChargeLevel == 2 ? Color.Orange : Color.Red;
+            glow.A = 0;
+            float spread = 2f + ChargeLevel + MathF.Sin(Main.GlobalTimeWrappedHourly * 10f);
+            for (int i = 0; i < 4; i++)
+                Draw(position + (MathHelper.PiOver2 * i).ToRotationVector2() * spread, Projectile.rotation, glow * 0.45f);
+        }
+        Draw(position, Projectile.rotation, lightColor);
+        return false;
+    }
+}

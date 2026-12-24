@@ -1,6 +1,6 @@
 # Monster Hunter X Terraria
 
-A tModLoader foundation for ranked hunts. This starter builds a mod with a Weapon Special binding (Mouse4). It adds no playable bosses, items or audiovisual assets yet.
+A tModLoader foundation for ranked hunts. It has one playable weapon so far, the Rathalos greatsword in two looks, and a Weapon Special binding (Mouse4). There are no playable bosses yet.
 
 ## Develop locally
 
@@ -20,6 +20,18 @@ For standalone compilation, extract tModLoader v2026.10.3.1 outside the checkout
 ```sh
 dotnet build MHMod.csproj -p:BuildMod=false -p:TmlTargets="/absolute/path/to/tMLMod.targets"
 ```
+
+## Try the greatsword
+
+In a single player world, type `/greatsword` in chat to get both swords and a target dummy. This is a testing aid until they can be crafted.
+
+| Input | Move |
+| --- | --- |
+| Hold and release left click | Slash, with three charge levels. Landing one unlocks the next: Charged, Heavy, then True. A miss keeps your place, and waiting 2.5 seconds resets it. |
+| Right click | Tackle that takes 65% less damage. During a charge, it keeps the charge. |
+| Hold and release Weapon Special | Charged upswing. An attack that hits you just after release is parried and answered with a stronger swing. |
+
+Damage and timing are placeholders in `Core/GreatSwordCombo.cs`. A new greatsword only needs an item class based on `GreatSwordItem`.
 
 ## Parallel work
 
