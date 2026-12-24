@@ -1,1 +1,32 @@
-Mods.MHMod.Keybinds.Special.DisplayName: Weapon Special
+Mods: {
+	MHMod: {
+		Keybinds.Special.DisplayName: Weapon Special
+
+		Items: {
+			RathalosGreatSword: {
+				DisplayName: Rathalos Greatsword
+				Tooltip:
+					'''
+					Hold left click to charge a heavy slash
+					Landing a fully charged slash unlocks the next one for a single swing: Charged, Heavy, then True
+					Right click to shoulder tackle, taking less damage and keeping your charge
+					Hold Weapon Special and release for an upswing
+					A fully charged upswing parries attacks for a moment after release
+					'''
+			}
+
+			RathalosGreatSword_Lv6: {
+				DisplayName: Rathalos Greatsword (Level 6)
+				Tooltip: "{$Mods.MHMod.Items.RathalosGreatSword.Tooltip}"
+			}
+		}
+
+		Projectiles.GreatSwordHeld.DisplayName: Greatsword
+
+		GreatSword: {
+			HeavyReady: Heavy Slash ready!
+			TrueReady: True Slash ready!
+			Parry: Parry!
+		}
+	}
+}

@@ -24,3 +24,45 @@ Check(!hunt.BeginFight(), "cancelled intro");
 Check(hunt.TryStart(spec, 10, 20, Rank.Master) && hunt.ActiveRank == Rank.Master, "refight");
 Check(hunt.BeginFight() && hunt.TryComplete() && !hunt.TryComplete(), "single reward");
 System.Console.WriteLine("Hunt smoke checks passed.");
+
+var combo = new GreatSwordCombo();
+void Slash(bool hit)
+{
+    combo.BeginSlash();
+    if (hit) combo.RegisterHit(GreatSwordBalance.MaxCharge);
+    combo.EndSlash();
+}
+Slash(false);
+Check(combo.Step == SlashStep.Charged, "a miss unlocks nothing");
+combo.BeginSlash();
+Check(!combo.RegisterHit(GreatSwordBalance.MaxCharge - 1), "a partial charge unlocks nothing");
+combo.EndSlash();
+Check(combo.Step == SlashStep.Charged, "a partial charge keeps the step");
+Slash(true);
+Check(combo.Step == SlashStep.Heavy, "a hit unlocks Heavy");
+Slash(false);
+Check(combo.Step == SlashStep.Charged, "Heavy lasts for one slash");
+Slash(true);
+combo.BeginSlash();
+Check(combo.RegisterHit(GreatSwordBalance.MaxCharge) && !combo.RegisterHit(GreatSwordBalance.MaxCharge), "one unlock per slash");
+combo.EndSlash();
+Check(combo.Step == SlashStep.True, "a hit unlocks True");
+Slash(false);
+Check(combo.Step == SlashStep.Charged, "True ends the chain");
+Slash(true);
+for (int i = 1; i < GreatSwordCombo.WindowTicks; i++) combo.TickIdle();
+Check(combo.Step == SlashStep.Heavy, "chain waits");
+combo.TickIdle();
+Check(combo.Step == SlashStep.Charged, "chain expires");
+Check(GreatSwordBalance.ChargeLevel(0) == 0 && GreatSwordBalance.ChargeLevel(GreatSwordBalance.TicksPerCharge) == 1 &&
+    GreatSwordBalance.ChargeLevel(9999) == GreatSwordBalance.MaxCharge, "charge levels");
+Check(GreatSwordBalance.ParryTicks(GreatSwordBalance.MaxCharge) == 5 &&
+    GreatSwordBalance.ParryTicks(GreatSwordBalance.MaxCharge - 1) == 0, "parry needs a full charge");
+for (int i = 0; i < 3; i++)
+{
+    // Damage per tick for a whole attack: charge, a 14 tick swing, then the rest.
+    float Rate(int level) => GreatSwordBalance.ChargeDamage(level) /
+        (level * GreatSwordBalance.TicksPerCharge + 14 + GreatSwordBalance.RecoveryTicks(SlashStep.Charged));
+    Check(Rate(GreatSwordBalance.MaxCharge) > Rate(i) * 1.5f, "a full charge beats quicker swings");
+}
+System.Console.WriteLine("Greatsword smoke checks passed.");

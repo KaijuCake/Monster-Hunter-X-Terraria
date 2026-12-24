@@ -4,6 +4,6 @@
     <TargetFramework>net8.0</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../Core/Hunt.cs" />
+    <Compile Include="../Core/*.cs" />
   </ItemGroup>
 </Project>
