@@ -1,0 +1,287 @@
+"""Builds the animation sheets from the still sprites: python tools/animation_sheets.py
+
+Every sheet is a vertical strip, worked out at 1x and saved at 2x like the rest of the art. Run it again
+after changing a still sprite. Needs Pillow and numpy.
+"""
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageDraw
+
+ROOT = Path(__file__).resolve().parent.parent
+SWORDS = ROOT / "Content/Items/Weapons/Rathalos"
+BOSS = ROOT / "Content/Bosses/Rathalos"
+SHOTS = ROOT / "Content/Projectiles/Rathalos"
+EFFECTS = ROOT / "Content/Effects"
+
+# Coldest to hottest. Flames are always drawn from this ramp, so every effect matches.
+FIRE = np.array([(58, 10, 12), (122, 20, 16), (196, 44, 14), (240, 106, 18), (255, 176, 48), (255, 232, 150),
+                 (255, 252, 232)], np.uint8)
+
+
+def load(path):
+    return np.array(Image.open(path).convert("RGBA"))[::2, ::2]
+
+
+def save(path, frames):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    strip = np.concatenate(frames).repeat(2, 0).repeat(2, 1)
+    Image.fromarray(strip, "RGBA").save(path, optimize=True)
+    print(f"{path.relative_to(ROOT)}: {len(frames)} frames of {frames[0].shape[1] * 2}x{frames[0].shape[0] * 2}")
+
+
+def noise(x, y, seed, wrap_x=None, wrap_y=None):
+    """Smooth 0..1 noise. Wrapping makes it loop."""
+    x, y = np.broadcast_arrays(np.asarray(x, float), np.asarray(y, float))
+    grid = np.random.default_rng(seed).random((64, 64))
+    ix, iy = np.floor(x).astype(int), np.floor(y).astype(int)
+    fx, fy = x - ix, y - iy
+    fx, fy = fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)
+    at = lambda a, b: grid[(b % (wrap_y or 64)), (a % (wrap_x or 64))]
+    return ((at(ix, iy) * (1 - fx) + at(ix + 1, iy) * fx) * (1 - fy)
+            + (at(ix, iy + 1) * (1 - fx) + at(ix + 1, iy + 1) * fx) * fy)
+
+
+def paint(heat):
+    """Heat 0..1 to fire colours. Zero and below is empty."""
+    out = np.zeros(heat.shape + (4,), np.uint8)
+    level = np.clip((heat * len(FIRE)).astype(int), 0, len(FIRE) - 1)
+    out[..., :3] = FIRE[level]
+    out[..., 3] = 255
+    out[heat <= 0] = 0
+    return out
+
+
+def polygon(shape, points):
+    mask = Image.new("1", (shape[1], shape[0]))
+    ImageDraw.Draw(mask).polygon([(x / 2, y / 2) for x, y in points], fill=1)
+    return np.array(mask)
+
+
+# --- Greatswords: a heat wave runs up the lit parts, and flames lick off the burning edge. ---
+
+def sword_glow(name, lit, burning, licks, count=8, pad=8):
+    art = np.pad(load(SWORDS / f"{name}.png"), ((pad, pad), (pad, pad), (0, 0)))
+    h, w = art.shape[:2]
+    y, x = np.mgrid[:h, :w]
+    along = (x - y + h) / (w + h)  # 0 at the pommel, 1 at the tip
+    rgb = art[..., :3].astype(int)
+    solid = art[..., 3] > 0
+    blade = solid & (along > 0.40)  # the grip never burns
+    glow = blade & lit(*np.moveaxis(rgb, 2, 0))
+    source = blade & burning(*np.moveaxis(rgb, 2, 0))
+    base = rgb.sum(2) / 765
+    frames = []
+    for f in range(count):
+        t = f / count
+        wave = 0.5 + 0.5 * np.cos(2 * np.pi * (along * 3 - t))
+        flicker = noise(x / 3, (y + f * 32 / count) / 4, 5, wrap_y=8)
+        frame = paint(np.where(glow, 0.16 + 0.40 * base + 0.26 * wave + 0.16 * (flicker - 0.5), 0))
+        # Flames start on the burning pixels and stream up and out from the tip.
+        reach = np.zeros((h, w))
+        for step in range(1, licks + 1):
+            # Each step leans up and right, with a sideways wobble that differs by row and frame.
+            wobble = np.round(1.2 * np.sin(2 * np.pi * (t + step / 7 + along * 5))).astype(int)
+            sy = np.clip(y + step, 0, h - 1)
+            sx = np.clip(x - step // 2 - wobble, 0, w - 1)
+            reach = np.maximum(reach, source[sy, sx] * (1 - step / (licks + 1)))
+        tongue = noise(x / 2.2, (y + f * 32 / count) / 4, 9, wrap_y=8)
+        heat = reach * 0.95 + (tongue - 0.58) * 0.9
+        flames = paint(np.where((heat > 0.12) & (reach > 0) & ~solid, heat, 0))
+        frame = np.where(frame[..., 3:] > 0, frame, flames)
+        frames.append(frame)
+    save(SWORDS / f"{name}_Glow.png", frames)
+
+
+# --- Slash arc: the blade edge is at angle 0 and the arc trails behind it, counter-clockwise. ---
+
+def slash(size=132, radius=62):
+    y, x = np.mgrid[:size, :size] - (size - 1) / 2
+    r = np.hypot(x, y) / radius
+    behind = -np.degrees(np.arctan2(y, x)) % 360
+    frames = []
+    for f, sweep in enumerate([40, 80, 120, 165, 165, 165, 165, 165]):
+        fade = max(0, f - 3) / 5
+        age = behind / sweep
+        # Thick at the blade, drawn out to a thin rim at the back.
+        inner = 0.40 + 0.56 * np.clip(age, 0, 1) ** 0.75
+        depth = (r - inner) / np.maximum(1 - inner, 0.02)
+        streak = noise(r * 17, behind / 26 + f * 0.7, 3) * 0.65 + noise(r * 34, behind / 12 + f, 4) * 0.35
+        heat = 0.30 + 0.62 * depth - 0.42 * age + 0.75 * (streak - 0.5)
+        heat += 0.35 * np.clip(1 - behind / 14, 0, 1)
+        heat = np.where(depth > 0.86, heat + 0.18, heat)
+        # Once the swing is over the arc burns out from the inside and the back.
+        tear = noise(x / 5 + 20, y / 5 + 20, 8)
+        heat -= fade * (0.55 + 0.9 * tear)
+        # The blade has left, so its straight edge frays too.
+        heat -= (fade > 0) * 1.5 * np.clip(1 - behind / (6 + 30 * tear * (0.4 + fade)), 0, 1)
+        keep = (age < 1) & (r < 1) & (depth > 0) & (heat > 0.07)
+        frames.append(paint(np.where(keep, heat, 0)))
+    save(EFFECTS / "FireSlash.png", frames)
+
+
+# --- Small effects, one column each. ---
+
+def flame_lick(count=6, w=9, h=12):
+    y, x = np.mgrid[:h, :w]
+    frames = []
+    for f in range(count):
+        life = f / (count - 1)
+        cx = (w - 1) / 2 + np.sin(y * 0.8 + f * 1.3) * (1 - y / h) * 1.4
+        tall = h * (0.95 - 0.5 * life)
+        up = (h - 1 - y) / tall
+        half = (w / 2 - 0.3) * (1 - 0.55 * life) * np.sqrt(np.clip(1 - up, 0, 1)) * np.clip(0.55 + up * 1.6, 0, 1)
+        core = 1 - np.abs(x - cx) / np.maximum(half, 0.01)
+        frames.append(paint(np.where((core > 0) & (up <= 1), 0.25 + core * 0.75 - up * 0.25 - life * 0.55, 0)))
+    save(EFFECTS / "FlameLick.png", frames)
+
+
+def spark():
+    y, x = np.mgrid[:3, :16]
+    heat = np.where(y == 1, 0.2 + x / 15 * 0.8, np.where(x > 9, x / 15 * 0.55, 0))
+    save(EFFECTS / "SlashSpark.png", [paint(heat)])
+
+
+def ring(count=6, size=72):
+    y, x = np.mgrid[:size, :size] - (size - 1) / 2
+    r = np.hypot(x, y)
+    angle = (np.degrees(np.arctan2(y, x)) % 360) / 15
+    frames = []
+    for f in range(count):
+        life = f / (count - 1)
+        outer = (size / 2 - 1) * (0.30 + 0.70 * (1 - (1 - life) ** 2))
+        thick = 5 * (1 - life) + 1.5
+        depth = 1 - (outer - r) / thick
+        ragged = noise(angle, np.full_like(angle, f * 0.6), 6, wrap_x=24)
+        heat = 1.0 * depth + 0.25 - life * 0.55 + (ragged - 0.5) * (0.3 + 0.9 * life)
+        frames.append(paint(np.where((r <= outer) & (depth > 0) & (heat > 0.1), heat, 0)))
+    save(EFFECTS / "ShockRing.png", frames)
+
+
+def impact(count=5, size=60):
+    y, x = np.mgrid[:size, :size] - (size - 1) / 2
+    frames = []
+    for f in range(count):
+        life = f / (count - 1)
+        heat = np.zeros((size, size))
+        # One long cut with a short cross, which thins out as it fades.
+        for turn, length, width in [(0, 29, 4.5), (70, 17, 3), (118, 13, 2.4)]:
+            a = np.radians(turn)
+            u, v = x * np.cos(a) + y * np.sin(a), -x * np.sin(a) + y * np.cos(a)
+            reach = length * (0.55 + 0.45 * min(1, life * 3))
+            thin = width * (1 - 0.85 * life) * np.clip(1 - np.abs(u) / reach, 0, 1)
+            heat = np.maximum(heat, np.where(np.abs(v) < thin, 1.05 - np.abs(v) / np.maximum(thin, 0.1) * 0.5 - life * 0.45, 0))
+        frames.append(paint(heat))
+    save(EFFECTS / "Impact.png", frames)
+
+
+# --- Boss fire ---
+
+def fireball(count=6, w=48, h=26):
+    """Flies to the right; the ball sits at the right end."""
+    y, x = np.mgrid[:h, :w]
+    cx, cy = w - 12.5, (h - 1) / 2
+    frames = []
+    for f in range(count):
+        scroll = f * 8 / count
+        r = np.hypot(x - cx, y - cy)
+        ball = 1.15 - r / 10.5
+        back = np.clip((cx - x) / cx, 0, 1)
+        sway = np.sin(back * 7 + 2 * np.pi * f / count) * 2.4 * back
+        half = 10 * (1 - back) ** 0.8
+        tail = np.where(x < cx, 1 - np.abs(y - cy - sway) / np.maximum(half, 0.01) - back * 0.75, 0)
+        lick = noise(x / 5 + scroll, y / 2.6, 12, wrap_x=8)
+        heat = np.maximum(ball, tail * 0.95) + (lick - 0.5) * (0.3 + 0.9 * back)
+        edge = np.maximum(ball, tail)
+        frames.append(paint(np.where((edge > 0) & (heat > 0.07), heat, 0)))
+    save(SHOTS / "RathalosFireball.png", frames)
+
+
+def ground_fire(count=6, w=26, h=30):
+    y, x = np.mgrid[:h, :w]
+    frames = []
+    for f in range(count):
+        up = (h - 1 - y) / (h - 1)
+        heat = np.zeros((h, w))
+        for cx, tall, wide, beat in [(12.5, 0.95, 6.5, 0), (6.5, 0.62, 5, 0.37), (19, 0.7, 5, 0.66)]:
+            pulse = np.sin(2 * np.pi * (f / count + beat))
+            top = tall * (0.86 + 0.14 * pulse)
+            mid = cx + np.sin(up * 6 - 2 * np.pi * (f / count + beat)) * 2.4 * up
+            half = wide * np.clip(1 - up / top, 0, 1) ** 0.7
+            heat = np.maximum(heat, np.where(half > 0.4, 1 - np.abs(x - mid) / np.maximum(half, 0.4), 0) * (1.1 - up * 0.55))
+        lick = noise(x / 3, (y + f * 32 / count) / 4, 15, wrap_y=8)
+        heat = np.where(heat > 0, heat + (lick - 0.5) * 0.45, 0)
+        frames.append(paint(np.where(heat > 0.08, heat, 0)))
+    save(SHOTS / "RathalosGroundFire.png", frames)
+
+
+# --- Rathalos: the still picture is cut into wings, tail and body, which then move against each other. ---
+
+def wyvern(count=8, pad=18):
+    art = load(BOSS / "Rathalos.png")
+    near = polygon(art.shape, [(102, 36), (108, 6), (180, 4), (180, 52), (150, 84), (136, 64), (108, 62), (103, 56)])
+    far = polygon(art.shape, [(0, 0), (48, 0), (46, 28), (40, 40), (30, 50), (24, 52), (18, 46), (6, 46)])
+    tail = polygon(art.shape, [(36, 134), (100, 138), (122, 139), (126, 150), (112, 176), (36, 178)])
+    near &= ~((art[..., 0] > 90) & (art[..., 1] < 40))  # the red scales next to the wing are body
+    tail &= ~near
+    far &= ~near
+    body = ~(near | far | tail)
+    art = np.pad(art, ((pad, pad), (0, 0), (0, 0)))
+    near, far, tail, body = (np.pad(m, ((pad, pad), (0, 0))) for m in (near, far, tail, body))
+    h, w = art.shape[:2]
+    y, x = np.mgrid[:h, :w]
+
+    def moved(mask, pivot, span, lift, squash):
+        """Shifts whole columns, more the further they are from the joint, so the pixels stay crisp."""
+        out_x = np.clip((x - pivot[0]) / span, 0, 1.2)
+        shift = lift(out_x)
+        k = 1 - squash * np.clip(out_x, 0, 1)
+        py = pivot[1] + pad
+        sy = np.round(py + (y - py - shift) / k).astype(int)
+        ok = (sy >= 0) & (sy < h)
+        sy = np.clip(sy, 0, h - 1)
+        return np.where((mask[sy, x] & ok)[..., None], art[sy, x], 0)
+
+    hidden = (art[..., 3] > 0) & ((near & (x < 64) & (y > 26 + pad)) | (far & (x > 12) & (y > 19 + pad)) | (tail & (x > 48)))
+    frames, glows = [], []
+    for f in range(count):
+        t = 2 * np.pi * f / count
+        # Wings rise slowly and beat down hard; the tips follow a little late.
+        beat = lambda lag: np.sin(t - lag + 0.35 * np.sin(t - lag))
+        flap = lambda u: -12 * beat(0.9 * u) * u ** 1.3 + 2 * u
+        squash = 0.16 * max(0, -np.sin(t - 0.4))
+        layers = [moved(far, (24, 19), -24, flap, squash), moved(near, (52, 24), 37, flap, squash),
+                  moved(tail, (62, 72), -44, lambda u: 3.6 * np.sin(t - 2.0 * u) * u, 0), np.where(body[..., None], art, 0)]
+        frame = np.zeros_like(art)
+        # Something dark behind the joints, or the sky shows through where a part has moved away.
+        frame[hidden] = (42, 8, 6, 255)
+        for layer in layers:
+            frame = np.where(layer[..., 3:] > 0, layer, frame)
+        # The body sinks as the wings rise and is pushed up as they beat down.
+        frame = np.roll(frame, int(round(1.4 * np.sin(t - 0.5))), 0)
+        frames.append(frame)
+
+        rgb = frame[..., :3].astype(int)
+        scales = (rgb[..., 0] > 190) & (rgb[..., 1] < 40) & (frame[..., 3] > 0)
+        eye = (rgb[..., 2] > rgb[..., 0] + 20) & (frame[..., 3] > 0)
+        wave = 0.5 + 0.5 * np.cos((x + y) / 9 - t)
+        glow = paint(np.where(scales, 0.22 + 0.42 * wave + 0.25 * (noise(x / 3, y / 3, 21) - 0.5), 0))
+        glow[eye] = (150, 235, 255, 255)
+        glows.append(glow)
+    save(BOSS / "Rathalos_Fly.png", frames)
+    save(BOSS / "Rathalos_Fly_Glow.png", glows)
+
+
+if __name__ == "__main__":
+    sword_glow("RathalosGreatSword", lambda r, g, b: (r > 170) & (g > 70) & (g < 180) & (b < 140),
+               lambda r, g, b: (r > 215) & (g > 110) & (b < 140), 3)
+    sword_glow("RathalosGreatSword_Lv6", lambda r, g, b: (r > 190) & (b < 200) & (r - b > 90) & ((g > 75) | (r > 205)),
+               lambda r, g, b: (r > 225) & (g > 130) & (r - b > 20), 8)
+    slash()
+    flame_lick()
+    spark()
+    ring()
+    impact()
+    fireball()
+    ground_fire()
+    wyvern()

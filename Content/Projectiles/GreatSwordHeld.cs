@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using MHMod.Common.Players;
+using MHMod.Content.Dusts;
 using MHMod.Content.Items.Weapons;
 using MHMod.Core;
 using Microsoft.Xna.Framework;
@@ -40,6 +41,11 @@ public sealed class GreatSwordHeld : ModProjectile
     private const int TackleFromRest = 15;
     private const int HeavyFooted = 36;
     private const int TrailLength = 8;
+    private const float ArmLength = 10f;
+    private const float SlashRadius = 124f;
+    private const int SlashFrames = 8;
+    private const int SlashFadeFrames = 4;
+    private const int SlashFadeTicks = 4;
 
     private Move Current { get => (Move)(int)Projectile.ai[0]; set => Projectile.ai[0] = (float)value; }
     private ref float Timer => ref Projectile.ai[1];
@@ -57,6 +63,12 @@ public sealed class GreatSwordHeld : ModProjectile
     private bool started;
     private int hitStop;
     private float previousAngle;
+    private float slashAngle;
+    private float slashSweep;
+    private float slashScale;
+    private int slashTurn = 1;
+    private int slashAge = SlashFadeFrames * SlashFadeTicks;
+    private Vector2 slashPivot;
     private readonly float[] trail = new float[TrailLength];
 
     public bool IsTackling => Projectile.active && Current == Move.Tackle;
@@ -129,7 +141,29 @@ public sealed class GreatSwordHeld : ModProjectile
         Projectile.scale = player.GetAdjustedItemScale(weapon.Item) *
             (Current == Move.Slash && step == SlashStep.True ? 1.25f : step == SlashStep.Heavy ? 1.1f : 1f);
         Hold(player);
+        TrackSlash();
         Effects();
+    }
+
+    /// <summary>Follows the arc the blade has cut, so the slash grows with the swing and then burns out in place.</summary>
+    private void TrackSlash()
+    {
+        bool swinging = Dangerous && Current != Move.Tackle;
+        // A swing's last step and the move after it share a tick, so that tick still belongs to the arc.
+        bool finishing = !swinging && slashAge == 0 && Current != Move.Tackle;
+        if (!swinging && !finishing)
+        {
+            slashAge++;
+            return;
+        }
+        if (slashAge > 0) slashSweep = 0f;
+        slashAge = finishing ? 1 : 0;
+        float turn = MathHelper.WrapAngle(Projectile.rotation - previousAngle);
+        if (turn != 0f) slashTurn = Math.Sign(turn);
+        slashSweep += Math.Abs(turn);
+        slashAngle = Projectile.rotation;
+        slashPivot = Projectile.Center - slashAngle.ToRotationVector2() * ArmLength;
+        slashScale = (Reach + ArmLength) / SlashRadius;
     }
 
     private void Start()
@@ -524,6 +558,7 @@ public sealed class GreatSwordHeld : ModProjectile
         if (Current == Move.Slash && ChargeLevel == GreatSwordBalance.MaxCharge) pause += 3;
         hitStop = Math.Max(hitStop, pause);
         Projectile.netUpdate = true;
+        ImpactEffects(target);
 
         if (Current != Move.Slash) return;
         Shake(3f + 3f * (int)step);
@@ -548,32 +583,58 @@ public sealed class GreatSwordHeld : ModProjectile
     private void ChargeUp()
     {
         SoundEngine.PlaySound(SoundID.MaxMana with { Pitch = -0.4f + 0.3f * ChargeLevel }, Owner.Center);
-        for (int i = 0; i < 10 + 6 * ChargeLevel; i++)
-        {
-            Dust dust = Dust.NewDustPerfect(PointOnBlade(Main.rand.NextFloat(0.3f, 1f)), DustID.Torch,
-                Main.rand.NextVector2Circular(4f, 4f), Scale: 1.2f + 0.3f * ChargeLevel);
-            dust.noGravity = true;
-        }
+        Dust.NewDustPerfect(PointOnBlade(0.6f), ModContent.DustType<ShockRing>(), Vector2.Zero,
+            Scale: 0.35f + 0.25f * ChargeLevel);
+        for (int i = 0; i < 3 + 3 * ChargeLevel; i++)
+            Flame(PointOnBlade(Main.rand.NextFloat(0.3f, 1f)), Main.rand.NextVector2Circular(3f, 3f),
+                0.6f + 0.15f * ChargeLevel);
+    }
+
+    private static void Flame(Vector2 at, Vector2 velocity, float scale) =>
+        Dust.NewDustPerfect(at, ModContent.DustType<FlameLick>(), velocity, Scale: scale * Main.rand.NextFloat(0.7f, 1.2f));
+
+    private static void Sparks(Vector2 at, Vector2 along, int count, float spread)
+    {
+        for (int i = 0; i < count; i++)
+            Dust.NewDustPerfect(at, ModContent.DustType<SlashSpark>(),
+                along.RotatedByRandom(spread) * Main.rand.NextFloat(0.4f, 1.2f), Scale: Main.rand.NextFloat(0.7f, 1.2f));
+    }
+
+    /// <summary>A flash and a spray of sparks along the cut, bigger for a stronger charge.</summary>
+    private void ImpactEffects(NPC target)
+    {
+        Vector2 at = PointOnBlade(0.7f);
+        at = Vector2.Clamp(at, target.TopLeft, target.BottomRight);
+        Vector2 along = (Projectile.rotation + slashTurn * MathHelper.PiOver2).ToRotationVector2();
+        if (Current == Move.Tackle) along = aim.ToRotationVector2();
+        float power = Current == Move.Slash ? 1f + 0.15f * ChargeLevel + 0.1f * (int)step : 0.8f;
+        Dust flash = Dust.NewDustPerfect(at, ModContent.DustType<ImpactFlash>(), Vector2.Zero, Scale: power);
+        flash.rotation = along.ToRotation();
+        Sparks(at, along * 11f, (int)(8 * power), 0.7f);
     }
 
     private void ParryEffects()
     {
         SoundEngine.PlaySound(SoundID.DD2_MonkStaffGroundImpact with { Pitch = 0.4f }, Owner.Center);
-        for (int i = 0; i < 28; i++)
-        {
-            Dust dust = Dust.NewDustPerfect(PointOnBlade(0.5f), DustID.GoldFlame,
-                (MathHelper.TwoPi * i / 28f).ToRotationVector2() * 7f, Scale: 1.6f);
-            dust.noGravity = true;
-        }
+        Dust.NewDustPerfect(PointOnBlade(0.5f), ModContent.DustType<ShockRing>(), Vector2.Zero, Scale: 1.7f);
+        Dust.NewDustPerfect(PointOnBlade(0.5f), ModContent.DustType<ImpactFlash>(), Vector2.Zero, Scale: 1.7f)
+            .rotation = Projectile.rotation;
+        Sparks(PointOnBlade(0.5f), Vector2.UnitX * 12f, 24, MathHelper.Pi);
     }
 
     private void Slam()
     {
         SoundEngine.PlaySound(SoundID.DD2_MonkStaffGroundImpact with { Pitch = -0.4f }, Owner.Center);
         Shake(9f);
+        Dust.NewDustPerfect(PointOnBlade(0.8f), ModContent.DustType<ShockRing>(), Vector2.Zero, Scale: 1.5f);
+        Sparks(PointOnBlade(0.8f), -Vector2.UnitY * 10f, 16, 1.4f);
         for (int i = 0; i < 26; i++)
-            Dust.NewDustPerfect(PointOnBlade(Main.rand.NextFloat(0.5f, 1f)), i % 3 == 0 ? DustID.Smoke : DustID.Torch,
-                Main.rand.NextVector2Circular(6f, 4f) - Vector2.UnitY * 2f, Scale: Main.rand.NextFloat(1.2f, 2f));
+        {
+            Vector2 at = PointOnBlade(Main.rand.NextFloat(0.5f, 1f));
+            Vector2 velocity = Main.rand.NextVector2Circular(6f, 4f) - Vector2.UnitY * 2f;
+            if (i % 3 == 0) Dust.NewDustPerfect(at, DustID.Smoke, velocity, Scale: Main.rand.NextFloat(1.2f, 2f));
+            else Flame(at, velocity, 1.4f);
+        }
     }
 
     private void Effects()
@@ -583,12 +644,16 @@ public sealed class GreatSwordHeld : ModProjectile
             Lighting.AddLight(PointOnBlade(0.6f), Color.OrangeRed.ToVector3() * 0.3f * ChargeLevel);
 
         bool swinging = Dangerous && Current != Move.Tackle && hitStop == 0;
-        if (swinging || IsCharging && Main.rand.Next(6) < ChargeLevel)
+        if (swinging)
         {
-            Dust dust = Dust.NewDustPerfect(PointOnBlade(Main.rand.NextFloat(0.4f, 1f)), DustID.Torch,
-                swinging ? Main.rand.NextVector2Circular(2f, 2f) : -Vector2.UnitY * 1.5f, Scale: 1.5f);
-            dust.noGravity = true;
+            // Embers are thrown off the edge in the direction of the swing.
+            Vector2 along = (Projectile.rotation + slashTurn * MathHelper.PiOver2).ToRotationVector2();
+            Flame(PointOnBlade(Main.rand.NextFloat(0.5f, 1f)), along * Main.rand.NextFloat(1f, 4f), 1.1f);
+            Sparks(PointOnBlade(Main.rand.NextFloat(0.8f, 1f)), along * 7f, 1, 0.3f);
+            Lighting.AddLight(PointOnBlade(0.8f), Color.OrangeRed.ToVector3() * 0.9f);
         }
+        else if (IsCharging && Main.rand.Next(5) < ChargeLevel)
+            Flame(PointOnBlade(Main.rand.NextFloat(0.3f, 1f)), -Vector2.UnitY * Main.rand.NextFloat(0.8f, 2f), 0.9f);
         if (Current == Move.Tackle && Owner.velocity.Y == 0f)
             Dust.NewDustPerfect(Owner.Bottom, DustID.Smoke, new Vector2(-Direction * 2f, -0.5f));
     }
@@ -634,13 +699,15 @@ public sealed class GreatSwordHeld : ModProjectile
         void Draw(Vector2 at, float angle, Color color) =>
             Main.EntitySpriteDraw(texture, at, null, color, angle + spriteAngle, origin, Projectile.scale, flip);
 
+        DrawSlash(weapon);
+
         // Zero alpha makes these layers glow.
         if (Dangerous && Current != Move.Tackle)
         {
             Color streak = parried ? Color.Gold : Color.OrangeRed;
             streak.A = 0;
             for (int i = TrailLength - 1; i > 0; i--)
-                Draw(position, trail[i], streak * (0.4f * (1f - i / (float)TrailLength)));
+                Draw(position, trail[i], streak * (0.22f * (1f - i / (float)TrailLength)));
         }
         if (IsCharging && ChargeLevel > 0)
         {
@@ -651,6 +718,37 @@ public sealed class GreatSwordHeld : ModProjectile
                 Draw(position + (MathHelper.PiOver2 * i).ToRotationVector2() * spread, Projectile.rotation, glow * 0.45f);
         }
         Draw(position, Projectile.rotation, lightColor);
+
+        if (weapon.TryGetGlow(out Texture2D heat, out Rectangle frame))
+        {
+            Vector2 heatOrigin = origin + new Vector2(GreatSwordItem.GlowPadding);
+            void DrawHeat(Color color) => Main.EntitySpriteDraw(heat, position, frame, color,
+                Projectile.rotation + spriteAngle, heatOrigin, Projectile.scale, flip);
+            DrawHeat(Color.White);
+            // The lit parts burn brighter with each charge level, and through the swing.
+            float extra = Dangerous ? 0.5f : IsCharging ? ChargeLevel * 0.2f : 0f;
+            if (extra > 0f) DrawHeat(new Color(255, 255, 255, 0) * extra);
+        }
         return false;
+    }
+
+    private void DrawSlash(GreatSwordItem weapon)
+    {
+        if (slashAge >= SlashFadeFrames * SlashFadeTicks || slashSweep < 0.25f) return;
+        // The first four frames are longer and longer arcs, the rest burn out.
+        int row = slashAge > 0 ? SlashFrames - SlashFadeFrames + slashAge / SlashFadeTicks
+            : slashSweep < 1.05f ? 0 : slashSweep < 1.75f ? 1 : slashSweep < 2.5f ? 2 : 3;
+        Texture2D texture = ModContent.Request<Texture2D>(weapon.SlashTexture).Value;
+        Rectangle frame = texture.Frame(1, SlashFrames, 0, row);
+        SpriteEffects flip = slashTurn < 0 ? SpriteEffects.FlipVertically : SpriteEffects.None;
+
+        void Draw(Color color, float scale) => Main.EntitySpriteDraw(texture, slashPivot - Main.screenPosition, frame,
+            color, slashAngle, frame.Size() / 2f, slashScale * scale, flip);
+
+        // Partly see-through and partly added light, with a soft second copy as bloom.
+        Draw(new Color(255, 255, 255, 140) * 0.95f, 1f);
+        Color bloom = parried ? Color.Gold : Color.Orange;
+        bloom.A = 0;
+        Draw(bloom * 0.25f, 1.025f);
     }
 }

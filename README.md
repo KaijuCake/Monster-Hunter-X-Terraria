@@ -45,7 +45,18 @@ In a single player world, type `/rathalos` in chat to start the fight, and again
 | Tail spin | A full turn that hits everything close by. |
 | Backstep fireball | Leaps away and sets the ground on fire. |
 
-Gold sparks under its feet mean a dive, charge, spin or backstep is about to start. Touching it is safe unless it is attacking. Enough damage knocks it to the ground for a moment. At half health it roars and gets faster. Damage and timing are placeholders in `Core/WyvernMoves.cs`. The sprite is `Content/Bosses/Rathalos/Rathalos.png`, a single pose by Ray that faces left.
+Gold sparks under its feet mean a dive, charge, spin or backstep is about to start. Touching it is safe unless it is attacking. Enough damage knocks it to the ground for a moment. At half health it roars and gets faster. Damage and timing are placeholders in `Core/WyvernMoves.cs`. The sprite is `Content/Bosses/Rathalos/Rathalos.png`, a single pose by Ray that faces left. The wingbeat in `Rathalos_Fly.png` is cut from it.
+
+## Animated sprites
+
+The moving art is built from the still sprites, so a changed sprite only needs `python tools/animation_sheets.py` run again (Pillow and numpy).
+
+| Layer | Where | Use it for |
+| --- | --- | --- |
+| Glow strip | `<Sprite>_Glow.png`, drawn at full brightness over the sprite | Parts that burn. Set `GlowTexture` on a greatsword, and pick the lit colours in the script. |
+| Slash arc | `Content/Effects/FireSlash.png` | Swings. It grows with the blade, then burns out. Override `SlashTexture` for another element. |
+| Effects | `Content/Dusts/FireEffects.cs` | `FlameLick`, `SlashSpark`, `ShockRing` and `ImpactFlash`, spawned like any dust. |
+| Wingbeat | `Rathalos_Fly.png` and its glow | Cut from the still picture into wings, tail and body. |
 
 ## Parallel work
 

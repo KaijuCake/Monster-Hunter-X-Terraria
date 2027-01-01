@@ -1,3 +1,4 @@
+using MHMod.Content.Dusts;
 using MHMod.Content.Projectiles.Rathalos;
 using MHMod.Core;
 using Microsoft.Xna.Framework;
@@ -5,7 +6,6 @@ using Microsoft.Xna.Framework.Graphics;
 using Terraria;
 using Terraria.Audio;
 using Terraria.DataStructures;
-using Terraria.GameContent;
 using Terraria.Graphics.CameraModifiers;
 using Terraria.ID;
 using Terraria.ModLoader;
@@ -13,15 +13,20 @@ using Terraria.ModLoader;
 namespace MHMod.Content.Bosses.Rathalos;
 
 /// <summary>
-/// Low rank fight. The sprite is one pose that faces left, so every move is told by where the wyvern flies,
-/// how it leans, afterimages and dust. It only hurts on contact while an attack is actually swinging.
+/// Low rank fight. The sprite is one wingbeat that faces left, so every move is told by where the wyvern flies,
+/// how it leans, how fast it beats its wings, afterimages and fire. It only hurts on contact while an attack is actually swinging.
 /// </summary>
 public sealed class Rathalos : BaseMHBoss
 {
+    private const int FlyFrames = 8;
+    private const int WingsRaised = 3;
+    private const float SlashRadius = 124f;
+
     private WyvernMove lastAttack;
     private int topples;
     private int toppleDamage;
     private int lastLife;
+    private float heat;
 
     private WyvernMove Current => (WyvernMove)(int)Attack;
     private int Timer => (int)AttackTimer;
@@ -177,9 +182,10 @@ public sealed class Rathalos : BaseMHBoss
             if (!Main.dedServ)
                 Main.instance.CameraModifiers.Add(new PunchCameraModifier(NPC.Center, Vector2.UnitY, 12f, 8f, 40, 1600f, FullName));
         }
+        if (Timer is >= 18 and < 54 && Timer % 9 == 0) Ring(Mouth, 1.9f);
         if (Timer is >= 18 and < 54 && Timer % 6 == 0)
-            for (int i = 0; i < 28; i++)
-                Ember(Mouth, (MathHelper.TwoPi * i / 28f).ToRotationVector2() * 9f, 1.4f);
+            for (int i = 0; i < 14; i++)
+                Ember(Mouth, (MathHelper.TwoPi * i / 14f).ToRotationVector2() * 9f, 1.4f);
         EndAttack(WyvernBalance.RoarTicks);
     }
 
@@ -324,6 +330,7 @@ public sealed class Rathalos : BaseMHBoss
             NPC.netUpdate = true;
         }
         SoundEngine.PlaySound(SoundID.DD2_BetsyWindAttack, NPC.Center);
+        Ring(NPC.Center, 1.4f);
     }
 
     private void Spit(Vector2 at, float speed, bool burnsGround)
@@ -354,7 +361,10 @@ public sealed class Rathalos : BaseMHBoss
     }
 
     private static void Ember(Vector2 position, Vector2 velocity, float scale) =>
-        Dust.NewDustPerfect(position, DustID.Torch, velocity, 0, default, scale).noGravity = true;
+        Dust.NewDustPerfect(position, ModContent.DustType<FlameLick>(), velocity, Scale: scale * 0.8f);
+
+    private static void Ring(Vector2 position, float scale) =>
+        Dust.NewDustPerfect(position, ModContent.DustType<ShockRing>(), Vector2.Zero, Scale: scale);
 
     public override bool CanHitPlayer(Player target, ref int cooldownSlot) => Striking;
 
@@ -382,17 +392,58 @@ public sealed class Rathalos : BaseMHBoss
             Dust.NewDust(NPC.position, NPC.width, NPC.height, DustID.Blood, hit.HitDirection * 2f, -1f, 0, default, 1.3f);
     }
 
+    public override void FindFrame(int frameHeight)
+    {
+        // Glides with raised wings while it dives, and beats them harder the more it is working.
+        bool gliding = Current == WyvernMove.TalonDive && Striking;
+        float pace = Current switch
+        {
+            WyvernMove.Charge => 0.42f,
+            WyvernMove.Toppled => 0.5f,
+            WyvernMove.Roar => 0.34f,
+            _ => 0.17f + 0.012f * NPC.velocity.Length()
+        };
+        if (!gliding || (int)NPC.frameCounter != WingsRaised)
+            NPC.frameCounter = (NPC.frameCounter + pace) % FlyFrames;
+
+        float burning = Enraged ? 0.75f : Current is WyvernMove.Fireballs or WyvernMove.BackstepFire ? 0.5f : 0.12f;
+        heat = MathHelper.Lerp(heat, Striking ? 1f : burning, 0.1f);
+    }
+
     public override bool PreDraw(SpriteBatch spriteBatch, Vector2 screenPos, Color drawColor)
     {
-        Texture2D texture = TextureAssets.Npc[Type].Value;
-        Vector2 origin = texture.Size() / 2f;
+        Texture2D texture = ModContent.Request<Texture2D>(Texture + "_Fly").Value;
+        Texture2D glow = ModContent.Request<Texture2D>(Texture + "_Fly_Glow").Value;
+        Rectangle frame = texture.Frame(1, FlyFrames, 0, (int)NPC.frameCounter % FlyFrames);
+        Vector2 origin = frame.Size() / 2f;
         SpriteEffects flip = NPC.direction == 1 ? SpriteEffects.FlipHorizontally : SpriteEffects.None;
+
+        void Draw(Texture2D sheet, Vector2 at, float rotation, Color color) =>
+            spriteBatch.Draw(sheet, at - screenPos, frame, color, rotation, origin, NPC.scale, flip, 0f);
+
         if (Striking)
+        {
+            // Zero alpha makes these layers glow.
             for (int i = NPC.oldPos.Length - 1; i > 0; i--)
-                spriteBatch.Draw(texture, NPC.oldPos[i] + NPC.Size / 2f - screenPos, null,
-                    Color.OrangeRed * (0.4f * (1f - i / (float)NPC.oldPos.Length)), NPC.oldRot[i], origin, NPC.scale, flip, 0f);
+                Draw(texture, NPC.oldPos[i] + NPC.Size / 2f, NPC.oldRot[i],
+                    new Color(255, 110, 40, 0) * (0.5f * (1f - i / (float)NPC.oldPos.Length)));
+            if (Current == WyvernMove.TailSpin) DrawTailSlash(spriteBatch, screenPos);
+        }
         Color tint = Enraged ? Color.Lerp(drawColor, new Color(255, 140, 90), 0.25f) : drawColor;
-        spriteBatch.Draw(texture, NPC.Center - screenPos, null, NPC.GetAlpha(tint), NPC.rotation, origin, NPC.scale, flip, 0f);
+        Draw(texture, NPC.Center, NPC.rotation, NPC.GetAlpha(tint));
+        float pulse = 0.85f + 0.15f * System.MathF.Sin(Main.GlobalTimeWrappedHourly * 9f);
+        Draw(glow, NPC.Center, NPC.rotation, NPC.GetAlpha(Color.White) * (heat * pulse));
         return false;
+    }
+
+    private void DrawTailSlash(SpriteBatch spriteBatch, Vector2 screenPos)
+    {
+        float turned = Timer - WyvernBalance.SpinApproach - WyvernBalance.SpinWindUp;
+        int row = System.Math.Clamp((int)(turned / 3f), 0, 3);
+        Texture2D slash = ModContent.Request<Texture2D>("MHMod/Content/Effects/FireSlash").Value;
+        Rectangle frame = slash.Frame(1, 8, 0, row);
+        spriteBatch.Draw(slash, NPC.Center - screenPos, frame, new Color(255, 255, 255, 180) * 0.85f,
+            NPC.rotation + MathHelper.PiOver2, frame.Size() / 2f, WyvernBalance.SpinReach / SlashRadius,
+            NPC.direction < 0 ? SpriteEffects.FlipVertically : SpriteEffects.None, 0f);
     }
 }
