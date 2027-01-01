@@ -28,9 +28,10 @@ Mods: {
 					Hold left click to charge, release to fire
 					Shots in a row raise the arrow tier, up to three arrows
 					Double tap left or right to sidestep. After a shot, this also raises or holds the tier
-					Right click to change the coating
-					Deals more damage while the crosshair glows orange
-					Press Weapon Special for Dragon Piercer
+					Right click to change the coating, hold right click to take it off
+					Coatings run out and slowly refill while you use something else
+					Deals more damage while the crosshair glows orange. Each coating has its own range
+					Press Weapon Special for Dragon Piercer. The bar over the crosshair shows its range
 					Needs no arrows
 					'''
 			}
@@ -207,9 +208,24 @@ Mods: {
 
 			Coating: {
 				None: No coating
-				Power: Power Coating
-				CloseRange: Close-range Coating
-				Pierce: Pierce Coating
+				Power: Power
+				CloseRange: Close-range
+				Pierce: Pierce
+				Poison: Poison
+				Paralysis: Paralysis
+				Sleep: Sleep
+				Blast: Blast
+				Exhaust: Exhaust
+			}
+
+			RanOut: "{0} coating ran out"
+
+			Ailment: {
+				Poison: Poisoned!
+				Paralysis: Paralyzed!
+				Sleep: Asleep!
+				Blast: Blast!
+				Exhaust: Exhausted!
 			}
 		}
 	}

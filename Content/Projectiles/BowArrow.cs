@@ -1,4 +1,5 @@
 using System;
+using MHMod.Common;
 using MHMod.Content.Items.Weapons;
 using MHMod.Core;
 using Microsoft.Xna.Framework;
@@ -27,10 +28,6 @@ public sealed class BowArrow : ModProjectile
     private BowCoating Coating => (BowCoating)((int)Projectile.ai[2] / 4);
 
     public static float Pack(int tier, BowCoating coating) => tier + 4 * (int)coating;
-
-    /// <summary>Distance from the archer to the nearest edge of a target. The crosshair uses the same measure.</summary>
-    public static float DistanceTo(Vector2 from, Rectangle target) =>
-        Vector2.Distance(from, Vector2.Clamp(from, target.TopLeft(), target.BottomRight()));
 
     public override void SetStaticDefaults()
     {
@@ -66,17 +63,18 @@ public sealed class BowArrow : ModProjectile
             Dust.NewDustPerfect(Projectile.Center, DustID.Torch, Projectile.velocity * 0.1f, Scale: 1.1f).noGravity = true;
     }
 
-    private bool InSweetSpot(NPC target) =>
-        BowBalance.InSweetSpot(Coating, Tier, DistanceTo(Origin, target.Hitbox));
+    // How far the arrow has come, which is what the crosshair predicts.
+    private bool InSweetSpot => BowBalance.InSweetSpot(Coating, Tier, Vector2.Distance(Origin, Projectile.Center),
+        BowBalance.RangeLeeway);
 
     public override void ModifyHitNPC(NPC target, ref NPC.HitModifiers modifiers) =>
-        modifiers.SourceDamage *= BowBalance.CoatingDamage(Coating) *
-            (InSweetSpot(target) ? BowBalance.SweetSpotDamage : BowBalance.OffRangeDamage);
+        modifiers.SourceDamage *= Coatings.Stats(Coating).Damage * BowBalance.RangeDamage(InSweetSpot);
 
     public override void OnHitNPC(NPC target, NPC.HitInfo hit, int damageDone)
     {
         (Main.player[Projectile.owner].HeldItem.ModItem as BowItem)?.ApplyElement(target);
-        if (!InSweetSpot(target)) return;
+        CoatingAilments.BuildUp(target, Coating, InSweetSpot, Projectile.damage, Main.player[Projectile.owner]);
+        if (!InSweetSpot) return;
         for (int i = 0; i < 8; i++)
             Dust.NewDustPerfect(Projectile.Center, DustID.Torch, Main.rand.NextVector2Circular(5f, 5f),
                 Scale: 1.7f).noGravity = true;

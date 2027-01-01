@@ -11,11 +11,12 @@ namespace MHMod.Content.Projectiles;
 
 /// <summary>
 /// The bow's Special: one heavy arrow that drills through everything in its line, hitting again and again on the
-/// way, so the longer its path through a target the more it deals. Coatings and range do not change it.
+/// way, so the longer its path through a target the more it deals. It has its own best range, measured to where it first
+/// meets each target, and coatings do not change it. ai[0] and ai[1] hold where the archer stood.
 /// </summary>
 public sealed class DragonPiercer : ModProjectile
 {
-    private readonly Dictionary<int, int> hits = new();
+    private readonly Dictionary<int, (int Count, bool InRange)> hits = new();
 
     public override string Texture => $"Terraria/Images/Projectile_{ProjectileID.FireArrow}";
 
@@ -46,11 +47,19 @@ public sealed class DragonPiercer : ModProjectile
     }
 
     public override bool? CanHitNPC(NPC target) =>
-        hits.TryGetValue(target.whoAmI, out int count) && count >= BowBalance.PiercerMaxHits ? false : null;
+        hits.TryGetValue(target.whoAmI, out var hit) && hit.Count >= BowBalance.PiercerMaxHits ? false : null;
+
+    private bool InRange(NPC target) => hits.TryGetValue(target.whoAmI, out var hit)
+        ? hit.InRange
+        : BowBalance.InPiercerRange(Vector2.Distance(new Vector2(Projectile.ai[0], Projectile.ai[1]), Projectile.Center),
+            BowBalance.RangeLeeway);
+
+    public override void ModifyHitNPC(NPC target, ref NPC.HitModifiers modifiers) =>
+        modifiers.SourceDamage *= BowBalance.RangeDamage(InRange(target));
 
     public override void OnHitNPC(NPC target, NPC.HitInfo hit, int damageDone)
     {
-        hits[target.whoAmI] = hits.GetValueOrDefault(target.whoAmI) + 1;
+        hits[target.whoAmI] = (hits.GetValueOrDefault(target.whoAmI).Count + 1, InRange(target));
         (Main.player[Projectile.owner].HeldItem.ModItem as BowItem)?.ApplyElement(target);
         for (int i = 0; i < 6; i++)
             Dust.NewDustPerfect(Projectile.Center, DustID.Torch, Main.rand.NextVector2Circular(6f, 6f),

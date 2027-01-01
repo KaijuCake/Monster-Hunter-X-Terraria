@@ -1,7 +1,5 @@
 namespace MHMod.Core;
 
-public enum BowCoating { None, Power, CloseRange, Pierce }
-
 /// <summary>
 /// The arrow tier the next draw starts at. Shots in a row climb one tier at a time and the shot after
 /// the top tier drops back to the first, unless a dodge keeps the tier up.
@@ -66,9 +64,9 @@ public static class BowBalance
     public const int DodgeSafeTicks = 12;
     public const int DodgeCooldown = 30;
 
-    public const int PiercerWindUp = 54;
+    public const int PiercerWindUp = 90;
     /// <summary>The wind up is shorter straight after a shot.</summary>
-    public const int PiercerChainWindUp = 38;
+    public const int PiercerChainWindUp = 66;
     public const int PiercerRecovery = 34;
     public const int PiercerMaxHits = 8;
 
@@ -84,32 +82,27 @@ public static class BowBalance
     /// <summary>Damage of each hit of Dragon Piercer, by the tier of the shot before it.</summary>
     public static float PiercerDamage(int tier) => 2f * TierDamage(tier);
 
-    public static float CoatingDamage(BowCoating coating) => coating switch
-    {
-        BowCoating.Power => 1.35f,
-        BowCoating.CloseRange => 1.4f,
-        BowCoating.Pierce => 0.5f,
-        _ => 1f
-    };
+    /// <summary>Best range of Dragon Piercer, in tiles. Coatings do not change it.</summary>
+    public const float PiercerNear = 6f;
+    public const float PiercerFar = 22f;
+
+    /// <summary>Forgives the last step of a moving target or arrow at either end of a range.</summary>
+    public const float RangeLeeway = 16f;
 
     public static (float Near, float Far) SweetSpot(BowCoating coating, int tier)
     {
-        (float near, float far) = coating switch
-        {
-            BowCoating.Power => (12f, 36f),
-            BowCoating.CloseRange => (2f, 14f),
-            BowCoating.Pierce => (16f, 34f),
-            _ => (10f, 28f)
-        };
-        return (near * 16f, (far + 2f * (tier - 1)) * 16f);
+        CoatingStats stats = Coatings.Stats(coating);
+        return (stats.Near * 16f, (stats.Far + 2f * (tier - 1)) * 16f);
     }
 
-    public static bool InSweetSpot(BowCoating coating, int tier, float distance)
+    public static bool InSweetSpot(BowCoating coating, int tier, float distance, float leeway = 0f)
     {
         (float near, float far) = SweetSpot(coating, tier);
-        return distance >= near && distance <= far;
+        return distance >= near - leeway && distance <= far + leeway;
     }
 
-    public static BowCoating Next(BowCoating coating) =>
-        coating == BowCoating.Pierce ? BowCoating.None : coating + 1;
+    public static bool InPiercerRange(float distance, float leeway = 0f) =>
+        distance >= PiercerNear * 16f - leeway && distance <= PiercerFar * 16f + leeway;
+
+    public static float RangeDamage(bool inRange) => inRange ? SweetSpotDamage : OffRangeDamage;
 }

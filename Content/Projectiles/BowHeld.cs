@@ -56,7 +56,12 @@ public sealed class BowHeld : ModProjectile
     {
         BowCoating.Power => new Color(255, 70, 50),
         BowCoating.CloseRange => new Color(90, 220, 255),
-        BowCoating.Pierce => new Color(190, 120, 255),
+        BowCoating.Pierce => new Color(255, 225, 90),
+        BowCoating.Poison => new Color(185, 80, 255),
+        BowCoating.Paralysis => new Color(210, 255, 70),
+        BowCoating.Sleep => new Color(90, 130, 255),
+        BowCoating.Blast => new Color(255, 150, 40),
+        BowCoating.Exhaust => new Color(110, 230, 160),
         _ => Color.White
     };
 
@@ -214,6 +219,7 @@ public sealed class BowHeld : ModProjectile
         }
         SoundEngine.PlaySound(SoundID.Item5 with { Pitch = 0.1f - 0.15f * Tier }, Owner.Center);
         if (Tier == BowBalance.MaxTier) Shake(1.5f);
+        State.SpendCoating();
         State.Combo.Shoot(Tier);
         Enter(Move.Recover);
     }
@@ -221,10 +227,11 @@ public sealed class BowHeld : ModProjectile
     private void LoosePiercer(BowItem weapon)
     {
         Vector2 forward = aim.ToRotationVector2();
-        Projectile.NewProjectile(Owner.GetSource_ItemUse(weapon.Item), Owner.MountedCenter + forward * 20f,
+        Vector2 origin = Owner.MountedCenter;
+        Projectile.NewProjectile(Owner.GetSource_ItemUse(weapon.Item), origin + forward * 20f,
             forward * PiercerSpeed, ModContent.ProjectileType<DragonPiercer>(),
             (int)(Owner.GetWeaponDamage(weapon.Item) * BowBalance.PiercerDamage(Tier)),
-            Owner.GetWeaponKnockback(weapon.Item) * 2f, Projectile.owner);
+            Owner.GetWeaponKnockback(weapon.Item) * 2f, Projectile.owner, origin.X, origin.Y);
         SoundEngine.PlaySound(SoundID.DD2_BallistaTowerShot with { Pitch = -0.3f }, Owner.Center);
         if (!Owner.mount.Active && Owner.grappling[0] < 0) Owner.velocity -= forward * 4f;
         Shake(8f);

@@ -41,19 +41,24 @@ In a single player world, type `/bow` in chat to get both bows and a target dumm
 | --- | --- |
 | Hold and release left click | Fires one, two or three arrows by tier. Holding raises the tier, 1.8 seconds from the first to the third. Each shot in a row also starts one tier higher, and the shot after the third tier starts over. |
 | Double tap left or right, or Weapon Dodge | Sidestep that keeps the charge. After a shot it raises the next one a tier, and after a third tier shot it holds the tier. Slipping through an attack early in the step avoids it and goes straight to the third tier. A dash accessory replaces the double tap and counts too. |
-| Right click | Changes the coating: none, Power, Close-range, Pierce. |
-| Weapon Special | Dragon Piercer, a slow shot that hits again and again along its path. Quicker straight after a shot. A sidestep cancels it before it fires. |
+| Right click | Loads the next coating that has shots left. Hold to take the coating off. |
+| Weapon Special | Dragon Piercer, a slow shot that hits again and again along its path. It charges for 1.5 seconds, or 1.1 straight after a shot. A sidestep cancels it before it fires. |
 
-The crosshair glows orange at the proper range, measured to the first enemy in the line of fire, or to the cursor if there is none. Pips under it show the tier, in the color of the coating.
+The crosshair glows orange when the first enemy in the line of fire is at the proper range. Pips under it show the tier, in the color of the coating, and the number is the shots left. The bar over it lights up at Dragon Piercer's own best range, 6 to 22 tiles.
 
-| Coating | Damage | Best range in tiles, at the first tier |
-| --- | --- | --- |
-| None | 1x | 10 to 28 |
-| Power | 1.35x | 12 to 36 |
-| Close-range | 1.4x | 2 to 14 |
-| Pierce | 0.5x for each of up to 4 hits | 16 to 34 |
+| Coating | Effect | Best range in tiles | Shots | One shot back every |
+| --- | --- | --- | --- | --- |
+| None | | 10 to 28 | | |
+| Power | 1.35x damage | 12 to 36 | 20 | 3 s |
+| Close-range | 1.4x damage | 2 to 14 | 20 | 2.5 s |
+| Pierce | Up to 4 hits at half damage | 16 to 34 | 20 | 3 s |
+| Poison | Damage over 8 seconds | 8 to 24 | 15 | 4 s |
+| Paralysis | Stops the target for 3 seconds, 1.7 for bosses | 6 to 20 | 10 | 6 s |
+| Sleep | Sleeps for 6 seconds, 3 for bosses. The hit that wakes it deals double. | 14 to 32 | 10 | 6 s |
+| Blast | An explosion for 8x an arrow | 8 to 22 | 15 | 4 s |
+| Exhaust | 35% slower and 25% weaker on contact for 6 seconds | 4 to 16 | 10 | 5 s |
 
-Arrows deal 1.2x in that range and 0.7x outside it, and each tier adds 2 tiles to the far end. Coatings do not run out yet. Damage and timing are placeholders in `Core/BowCombo.cs`. A new bow only needs an item class based on `BowItem`.
+Arrows deal 1.2x in range and 0.7x outside it, and each tier adds 2 tiles to the far end. Firing a coating starts its refill wait over, so it only refills while you use something else. The last five build up with each arrow, half as fast out of range, and take longer on bosses and each time they repeat. Worms and other creatures made of parts cannot be paralyzed, put to sleep or exhausted. Coating numbers are placeholders in `Core/Coatings.cs`. Damage and timing are placeholders in `Core/BowCombo.cs`. A new bow only needs an item class based on `BowItem`.
 
 ## Try the Rathalos fight
 
