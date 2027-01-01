@@ -134,6 +134,19 @@ In a single player world, type `/buffitems` in chat to get 20 of each consumable
 
 Berries, drinks and horns stack with each other. Horns are reusable and reach teammates within 100 tiles. Players without a team count as one team unless both have PvP on. The numbers are placeholders in `Core/SupportBalance.cs`. The sprites, buff icons and horn sound are placeholders made by `python tools/support_sprites.py`.
 
+## Try the cat companion
+
+In a single player world, type `/cat` in chat to get the Trail Lantern, then use it to call Wick. Wick is an original lantern cat in a ranger's hat and coat, in the role of a hunter's helper. It goes in the pet slot, gives a little light and does not fight.
+
+| When | Wick |
+| --- | --- |
+| You move | Trots behind you, and hops over walls and gaps |
+| You get far ahead, or it gets stuck | Floats after you on its lantern |
+| You stand still for 12 seconds | Sits down, then naps |
+| A boss you fought nearby dies | Cheers |
+
+`python tools/wick_sprites.py` draws every frame (Pillow). The frame ranges in `Content/Projectiles/Pets/Wick.cs` must match the order there.
+
 ## Parallel work
 
 Claim one row per branch. Keep the shared contracts stable and coordinate changes to MHMod.cs, Core and localization with the integrator. Paths for planned content can be created when needed.

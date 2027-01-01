@@ -4,6 +4,15 @@ Mods: {
 		Keybinds.Dodge.DisplayName: Weapon Dodge
 
 		Items: {
+			TrailLantern: {
+				DisplayName: Trail Lantern
+				Tooltip:
+					'''
+					Calls Wick, a little lantern cat who follows you
+					"Carries the light, the snacks and most of the courage"
+					'''
+			}
+
 			RathalosGreatSword: {
 				DisplayName: Rathalos Greatsword
 				Tooltip:
@@ -189,6 +198,11 @@ Mods: {
 		}
 
 		Buffs: {
+			WickBuff: {
+				DisplayName: Wick
+				Description: A lantern cat is keeping you company
+			}
+
 			MightBerryBuff: {
 				DisplayName: Might Berry
 				Description: "{0}% increased damage"
