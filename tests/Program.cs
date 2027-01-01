@@ -67,6 +67,41 @@ for (int i = 0; i < 3; i++)
 }
 System.Console.WriteLine("Greatsword smoke checks passed.");
 
+var gauge = new SpiritGauge();
+var blade = new LongSwordCombo();
+Check(blade.TakeSlash() == LongSwordMove.Overhead && blade.TakeSlash() == LongSwordMove.Stab, "slashes chain");
+Check(blade.TakeSpirit(gauge) == LongSwordMove.FaintSpirit && blade.NextSpirit == LongSwordMove.Spirit1, "an empty gauge gives a faint cut");
+gauge.Fill(999f);
+Check(gauge.Meter == SpiritGauge.MaxMeter, "the meter has a limit");
+Check(blade.TakeSpirit(gauge) == LongSwordMove.Spirit1 && blade.TakeSpirit(gauge) == LongSwordMove.Spirit2 &&
+    blade.TakeSpirit(gauge) == LongSwordMove.Spirit3A && blade.TakeSpirit(gauge) == LongSwordMove.Roundslash,
+    "a full meter pays for the whole Spirit chain");
+Check(blade.NextSpirit == LongSwordMove.Spirit1, "Roundslash ends the chain");
+for (int i = 1; i <= SpiritGauge.MaxLevel; i++)
+    Check(gauge.RaiseLevel() && gauge.Level == i &&
+        LongSwordBalance.LevelDamage(i) > LongSwordBalance.LevelDamage(i - 1), "each level is stronger");
+for (int i = 0; i < 100; i++) gauge.Tick();
+Check(!gauge.RaiseLevel() && gauge.Level == SpiritGauge.MaxLevel && gauge.LevelTime == 1f, "the top level is renewed");
+for (int i = 0; i < LongSwordBalance.LevelTicks(3); i++) gauge.Tick();
+Check(gauge.Level == 2 && gauge.LevelTime == 1f, "a level runs out one step at a time");
+gauge.DropLevel();
+gauge.DropLevel();
+gauge.DropLevel();
+Check(gauge.Level == 0 && gauge.LevelLeft == 0, "levels stop at none");
+blade.ReadyRoundslash();
+Check(blade.RoundslashReady, "a parry readies Roundslash");
+Check(LongSwordBalance.ParryMeter >= LongSwordBalance.SpiritCost(LongSwordMove.Roundslash), "a parry pays for it");
+for (int i = 0; i < LongSwordCombo.WindowTicks; i++) blade.TickIdle();
+Check(!blade.RoundslashReady, "the chains run out");
+gauge.Reset();
+gauge.StartFilling();
+for (int i = 0; i < LongSwordBalance.RegenTicks; i++) gauge.Tick();
+Check(System.MathF.Abs(gauge.Meter - LongSwordBalance.RegenMeter) < 0.1f && !gauge.Filling, "an Iai Slash fills the meter slowly");
+Check(LongSwordBalance.Cuts.Length == (int)LongSwordMove.Sheathed, "every cut has its numbers");
+Check(LongSwordBalance.IaiParryTicks < LongSwordBalance.ParryTicks && LongSwordBalance.IaiParryTicks <= LongSwordBalance.IaiReadyTicks,
+    "the Iai parry is the harder one");
+System.Console.WriteLine("Longsword smoke checks passed.");
+
 var bow = new BowCombo();
 Check(bow.StartTier == 1 && !bow.Dodge() && bow.StartTier == 1, "a dodge needs a shot first");
 bow.Shoot(1);

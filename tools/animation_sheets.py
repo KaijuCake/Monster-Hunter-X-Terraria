@@ -120,6 +120,149 @@ def slash(size=132, radius=62):
     save(EFFECTS / "FireSlash.png", frames)
 
 
+# --- Longsword: a wing of fire. Red scales ride on it, and its trailing edge splits into claws of flame. ---
+
+def spin_slash(size=156, radius=62, wide=0.60, claws=6, grow=5, fade=9):
+    y, x = np.mgrid[:size, :size] - (size - 1) / 2
+    r = np.hypot(x, y) / radius
+    behind = -np.degrees(np.arctan2(y, x)) % 360
+    frames = []
+    for f in range(grow + fade):
+        sweep = [50, 95, 140, 180, 215][min(f, grow - 1)]
+        life = max(0, f - grow + 1) / (fade + 1)
+        a = behind / sweep
+        # The wing is deepest a little behind the blade, and it lifts off outwards as it fades.
+        rim = 1.0 + 0.10 * life - 0.05 * a ** 2
+        depth = wide * np.clip(0.55 + 2.2 * a, 0, 1) * np.clip(1 - a, 0, 1) ** 0.75 * (1 - 0.45 * life)
+        claw = 0.5 + 0.5 * np.cos(np.pi * 2 * (a * claws - r * 2.2 + f * 0.12))
+        depth *= 0.62 + 0.55 * claw ** 2
+        k = (rim - r) / np.maximum(depth, 0.004)  # 0 on the outer edge, 1 on the inner one
+        inside = (k > 0) & (k < 1) & (a < 1)
+        k = np.clip(k, 0, 1)
+        # Rows of scales, each row half a scale along from the last.
+        row = np.floor(r * 13)
+        u, v = r * 13 - row - 0.5, (behind / 10 + row * 0.5) % 1 - 0.5
+        scale = np.hypot(u * 0.9 + 0.25, v * 1.1)
+        plate = np.where(scale < 0.42, 0.10, np.where(scale < 0.56, -0.02, -0.14))
+        lick = noise(r * 14 + f * 0.5, behind / 13 + f * 0.9, 41) - 0.5
+        heat = 1.02 - 0.95 * k ** 0.6 - 0.30 * a + plate * np.clip(k * 3, 0, 1) + 0.28 * lick - 0.35 * life
+        heat = np.maximum(heat, 0.16 * (1 - life))  # the inner part stays a deep red
+        heat = np.where(k < 0.14, np.maximum(heat, 0.92 - 0.45 * a - 0.4 * life), heat)
+        # Whole scales let go, the oldest first.
+        cell = np.random.default_rng(37).random((64, 64))
+        gone = cell[row.astype(int) % 64, np.floor(behind / 10 + row * 0.5).astype(int) % 64] < life * (0.55 + 0.9 * a)
+        # Short flames lean out over the edge.
+        out = (r - rim) / 0.16
+        tongue = noise(behind / 7 + f * 1.3, np.full_like(r, 3.5 + f * 0.4), 43)
+        flame = np.where((out >= 0) & (out < (tongue - 0.42) * 2 * (1 - a) * (1 - life)) & (a < 1), 0.62 - 0.5 * out - 0.3 * life, 0)
+        heat = np.where(inside & ~gone, heat, flame)
+        frames.append(paint(np.where(heat > 0.06, heat, 0)))
+    save(EFFECTS / "SpinSlash.png", frames)
+
+
+def wing_slash(name, wide, hooks, size=160, radius=64):
+    """One cut, aimed right and swung downwards, around the player in the middle. All of it is there at once."""
+    y, x = np.mgrid[:size, :size] - (size - 1) / 2
+    r, angle = np.hypot(x, y), np.degrees(np.arctan2(y, x))
+    s = (angle + 118) / 213  # 0 where the cut starts, 1 where it ends
+    along = np.clip(s, 0, 1)
+    frames = []
+    # How much of the start has burnt away, how thick it is, and how hot.
+    for f, (gone, thick, hot) in enumerate([(0, 0.16, 0.5), (0, 1, 0.42), (0, 1, 0.16), (0.30, 0.9, 0.05), (0.52, 0.68, -0.04),
+                                            (0.68, 0.48, -0.12), (0.80, 0.32, -0.2), (0.88, 0.2, -0.3)]):
+        left = np.clip((along - gone) / (1 - gone), 0, 1)
+        body = np.sin(np.pi * left ** (0.85 + 0.12 * f)) ** 0.75
+        claw = 0.5 + 0.5 * np.cos(2 * np.pi * (along * 5.5 + r / 40))
+        depth = radius * wide * thick * body * (0.72 + 0.4 * claw ** 2)
+        k = (radius - r) / np.maximum(depth, 0.01)
+        inside = (k > 0) & (k < 1) & (s > gone) & (s < 1)
+        k = np.clip(k, 0, 1)
+        # Long streaks along the cut, over rows of scales.
+        streak = noise(r / 1.7, angle / 42 - f * 0.8, 51) - 0.5
+        row = np.floor(r / 5)
+        u, v = r / 5 - row - 0.5, (angle / 9 + row * 0.5) % 1 - 0.5
+        plate = np.where(np.hypot(u * 0.9 + 0.25, v * 1.1) < 0.45, 0.09, -0.11)
+        heat = 0.86 - 0.86 * k ** 0.65 + hot + plate * np.clip(k * 2.5, 0, 1) + 0.42 * streak
+        heat = np.maximum(heat, 0.17 + 0.1 * (f < 3))
+        # The burnt end is torn along the streaks.
+        ragged = gone + 0.22 * (noise(r / 2.2, np.full_like(r, f * 1.7), 53)) * (gone > 0)
+        heat = np.where(inside & (s > ragged), heat, 0)
+        # Hooked spines of flame lean out over the rim and back against the cut, like a wyvern's wing claws.
+        if 0 < f < 5:
+            for i in range(hooks):
+                at = 0.2 + 0.68 * i / max(hooks - 1, 1)
+                if at < gone + 0.08:
+                    continue
+                tall = (15 if i % 2 else 10) * (1 - 0.16 * (f - 1))
+                up = (r - radius) / tall
+                lean = (along - at) * 62 + 7 * np.clip(up, 0, 1) ** 1.6
+                heat = np.maximum(heat, np.where((up > -0.1) & (up < 1) & (np.abs(lean) < 3.6 * (1 - up)), 0.95 - 0.5 * up + 0.5 * hot, 0))
+        frames.append(paint(np.where(heat > 0.06, np.minimum(heat, 1), 0)))
+    save(EFFECTS / f"{name}.png", frames)
+
+
+def heat_burst(count=7, size=54):
+    """The ball of fire where a blade bites: a white core that swells, hollows out and is gone."""
+    y, x = np.mgrid[:size, :size] - (size - 1) / 2
+    r, angle = np.hypot(x, y), np.degrees(np.arctan2(y, x)) % 360
+    frames = []
+    for f in range(count):
+        life = f / (count - 1)
+        ragged = noise(angle / 20, np.full_like(r, f * 0.7), 57, wrap_x=18)
+        edge = (12 + 13 * (1 - (1 - life) ** 2)) * (0.72 + 0.5 * ragged)
+        hollow = edge * np.clip(life * 1.5 - 0.35, 0, 1)
+        heat = 1.25 - 0.8 * r / edge - 0.75 * life
+        frames.append(paint(np.where((r < edge) & (r >= hollow), np.clip(heat, 0.1, 1), 0)))
+    save(EFFECTS / "HeatBurst.png", frames)
+
+
+def scale_shard(count=6, size=9):
+    """A single red scale that turns over as it falls, glowing at first."""
+    y, x = np.mgrid[:size, :size] - (size - 1) / 2
+    frames = []
+    for f in range(count):
+        turn, life = f * 0.9, f / (count - 1)
+        u, v = x * np.cos(turn) + y * np.sin(turn), -x * np.sin(turn) + y * np.cos(turn)
+        flat = 0.35 + 0.65 * abs(np.cos(f * 1.1))
+        d = np.hypot(u / 3.9, v / (2.9 * flat)) + np.clip(-u, 0, 9) * 0.06
+        heat = 0.62 - 0.32 * d - 0.35 * life + 0.25 * (np.abs(d - 0.8) < 0.18) * (1 - life)
+        frames.append(paint(np.where(d < 1 - 0.3 * life, np.maximum(heat, 0.12), 0)))
+    save(EFFECTS / "ScaleShard.png", frames)
+
+
+def spirit_thrust(count=7, w=90, h=25):
+    """Points right, from the chest at the left end."""
+    y, x = np.mgrid[:h, :w]
+    along, off = x / (w - 1), np.abs(y - (h - 1) / 2)
+    frames = []
+    for f in range(count):
+        life = f / count
+        # Widest near the tip, like a leaf, and the tail lets go first.
+        half = (h / 2) * np.clip(1 - along, 0, 1) ** 0.5 * np.clip(along - life * 0.75, 0, 1) ** 1.3 * 1.9 * (1 - 0.5 * life)
+        heat = np.where(off < half, 1.05 - 0.6 * off / np.maximum(half, 0.1) - 0.4 * life, 0)
+        frames.append(paint(heat - 0.25 * (noise(x / 5 - f, y / 2, 45) > 0.55) * (heat > 0.3)))
+    save(EFFECTS / "SpiritThrust.png", frames)
+
+
+def sheath(w=52, h=8):
+    """A plain lacquered sheath with its mouth at the left."""
+    art = np.zeros((h, w, 4), np.uint8)
+    for cx in range(w):
+        top = int(round(cx * cx / 1500))  # a slight curve
+        rows = range(top, min(h, top + 7 - (cx > 44) - (cx > 49)))
+        for cy in rows:
+            k = cy - top
+            colour = (44, 30, 38) if k < 2 else (30, 20, 28) if k < 4 else (20, 13, 20)
+            if cx < 3 or cx > 47:
+                colour = (196, 140, 84) if k < 3 else (132, 84, 52)
+            elif 11 <= cx < 16:
+                colour = (150, 42, 40) if (cx + k) % 2 else (104, 26, 30)
+            if k == 0 or k == len(rows) - 1 or cx in (0, w - 1):
+                colour = (12, 8, 12)
+            art[cy, cx] = (*colour, 255)
+    save(EFFECTS / "LongSwordSheath.png", [art])
+
+
 # --- Small effects, one column each. ---
 
 def flame_lick(count=6, w=9, h=12):
@@ -277,7 +420,18 @@ if __name__ == "__main__":
                lambda r, g, b: (r > 215) & (g > 110) & (b < 140), 3)
     sword_glow("RathalosGreatSword_Lv6", lambda r, g, b: (r > 190) & (b < 200) & (r - b > 90) & ((g > 75) | (r > 205)),
                lambda r, g, b: (r > 225) & (g > 130) & (r - b > 20), 8)
+    sword_glow("RathalosLongSword", lambda r, g, b: (r > 170) & (g > 100) & (b < 190) & (r - b > 40),
+               lambda r, g, b: (r > 235), 3)
+    sword_glow("RathalosLongSword_Lv6", lambda r, g, b: (r > 110) & (r - g > 80),
+               lambda r, g, b: (r > 160) & (r - g > 80), 6)
     slash()
+    wing_slash("WingSlash", wide=0.46, hooks=3)
+    wing_slash("WingSlashBig", wide=0.66, hooks=6)
+    spin_slash()
+    heat_burst()
+    scale_shard()
+    spirit_thrust()
+    sheath()
     flame_lick()
     spark()
     ring()

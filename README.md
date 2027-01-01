@@ -1,6 +1,6 @@
 # Monster Hunter X Terraria
 
-A tModLoader foundation for ranked hunts. It has two playable weapons so far, the Rathalos greatsword and bow in two looks each, with Weapon Special (Mouse4) and Weapon Dodge (F) bindings. The low rank Rathalos fight is playable with a single-pose sprite.
+A tModLoader foundation for ranked hunts. Its playable weapons so far are the Rathalos greatsword, longsword, bow and light bowgun in two looks each, and a stand-in heavy bowgun, with Weapon Special (Mouse4) and Weapon Dodge (F) bindings. The low rank Rathalos fight is playable with a single-pose sprite.
 
 ## Develop locally
 
@@ -32,6 +32,22 @@ In a single player world, type `/greatsword` in chat to get both swords and a ta
 | Hold and release Weapon Special | Charged upswing. At full charge, an attack that hits you within 5 frames of release is parried and answered with a stronger swing. |
 
 Damage and timing are placeholders in `Core/GreatSwordCombo.cs`. A new greatsword only needs an item class based on `GreatSwordItem`.
+
+## Try the longsword
+
+In a single player world, type `/longsword` in chat to get both swords and a target dummy.
+
+| Input | Move |
+| --- | --- |
+| Left click, or hold it | Four quick cuts toward the cursor. Each one that lands fills the spirit gauge under the player. |
+| Weapon Special, or hold it | Spirit cuts I, II, III and Roundslash, paid for with the gauge. Landing Roundslash raises the gauge level: white 1.1x damage for 45 seconds, yellow 1.2x for 40, red 1.4x for 35. A level that runs out drops by one. Without enough gauge, only a faint cut comes out. |
+| Right click | Special sheathe. Also cuts the rest after any swing short. The sword slides into a sheath at the hip in a quarter of a second, and a parry can break that off early. Lasts 1.7 seconds, or while held. |
+| Right click while sheathed | Parry with no dash, open for 14 frames: the body leans back behind the upright blade, and a parried blow is answered with a cut. It fills 40% of the gauge and makes Roundslash the next Special, which can replace the cut. |
+| Weapon Special while sheathed | Iai Spirit Slash, a dash through enemies whose wounds open a moment later. It parries for 7 frames, and then deals 1.5x and keeps the gauge level. Without a parry it costs a level. |
+| Left click while sheathed | Iai Slash, two fast cuts. If they land, the gauge fills by itself for 6 seconds. |
+| Hold up and press Weapon Special | Helm Breaker, with a gauge level or more. The thrust has to land. It spends a level to leap up, steering over the target, then drops straight down and leaves a string of cuts behind. |
+
+Damage and timing are placeholders in `Core/LongSwordSpirit.cs`. A new longsword only needs an item class based on `LongSwordItem`.
 
 ## Try the bow
 
@@ -93,9 +109,9 @@ The moving art is built from the still sprites, so a changed sprite only needs `
 
 | Layer | Where | Use it for |
 | --- | --- | --- |
-| Glow strip | `<Sprite>_Glow.png`, drawn at full brightness over the sprite | Parts that burn. Set `GlowTexture` on a greatsword, and pick the lit colours in the script. |
-| Slash arc | `Content/Effects/FireSlash.png` | Swings. It grows with the blade, then burns out. Override `SlashTexture` for another element. |
-| Effects | `Content/Dusts/FireEffects.cs` | `FlameLick`, `SlashSpark`, `ShockRing` and `ImpactFlash`, spawned like any dust. |
+| Glow strip | `<Sprite>_Glow.png`, drawn at full brightness over the sprite | Parts that burn. Set `GlowTexture` on a sword, and pick the lit colours in the script. |
+| Slash arc | `Content/Effects/FireSlash.png`. The longsword has its own wings of fire and scales: `WingSlash.png` and `WingSlashBig.png` for cuts, `SpinSlash.png` for spins and dives, `SpiritThrust.png` for stabs | Swings. It grows with the blade, then burns out. Override `SlashTexture` for another element. |
+| Effects | `Content/Dusts/FireEffects.cs` | `FlameLick`, `ScaleShard`, `EmberStreak`, `HeatBurst`, `SlashSpark`, `ShockRing` and `ImpactFlash`, spawned like any dust. |
 | Wingbeat | `Rathalos_Fly.png` and its glow | Cut from the still picture into wings, tail and body. |
 
 ## Try the buff items and horns

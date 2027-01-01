@@ -21,6 +21,25 @@ Mods: {
 				Tooltip: "{$Mods.MHMod.Items.RathalosGreatSword.Tooltip}"
 			}
 
+			RathalosLongSword: {
+				DisplayName: Rathalos Longsword
+				Tooltip:
+					'''
+					Left click to slash. Hits fill the spirit gauge under you
+					Weapon Special spends the gauge on Spirit cuts. Landing the last one raises the gauge level and your damage
+					Right click to sheathe the sword at your hip. From there:
+					Right click again to parry, which fills the gauge and readies the last Spirit cut
+					Weapon Special for an Iai Spirit Slash, a dash with a shorter parry that costs a level if it parries nothing
+					Left click for an Iai Slash, which makes the gauge fill by itself for a while
+					Hold up and press Weapon Special for a Helm Breaker, which spends a level
+					'''
+			}
+
+			RathalosLongSword_Lv6: {
+				DisplayName: Rathalos Longsword (Level 6)
+				Tooltip: "{$Mods.MHMod.Items.RathalosLongSword.Tooltip}"
+			}
+
 			RathalosBow: {
 				DisplayName: Rathalos Bow
 				Tooltip:
@@ -225,6 +244,7 @@ Mods: {
 
 		Projectiles: {
 			GreatSwordHeld.DisplayName: Greatsword
+			LongSwordHeld.DisplayName: Longsword
 			BowHeld.DisplayName: Bow
 			BowArrow.DisplayName: Arrow
 			DragonPiercer.DisplayName: Dragon Piercer
@@ -243,6 +263,16 @@ Mods: {
 			HeavyReady: Heavy Slash ready!
 			TrueReady: True Slash ready!
 			Parry: Parry!
+		}
+
+		LongSword: {
+			Parry: Parry!
+			IaiParry: Iai parry!
+			Level1: White gauge!
+			Level2: Yellow gauge!
+			Level3: Red gauge!
+			LevelKept: Gauge renewed!
+			LevelLost: Gauge level lost
 		}
 
 		Bowgun: {

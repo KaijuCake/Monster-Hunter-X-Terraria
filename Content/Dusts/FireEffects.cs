@@ -57,6 +57,22 @@ public sealed class FlameLick : AnimatedEffect
     }
 }
 
+/// <summary>A red scale torn loose by a cut, glowing as it tumbles down.</summary>
+public sealed class ScaleShard : AnimatedEffect
+{
+    public override string Texture => "MHMod/Content/Effects/ScaleShard";
+    protected override int Frames => 6;
+    protected override int TicksPerFrame => 5;
+    protected override Color Tint => new(255, 255, 255, 200);
+
+    protected override void Move(Dust dust)
+    {
+        dust.velocity *= 0.95f;
+        dust.velocity.Y += 0.14f;
+        dust.rotation += dust.velocity.X * 0.05f;
+    }
+}
+
 /// <summary>A streak that points where it flies.</summary>
 public sealed class SlashSpark : AnimatedEffect
 {
@@ -77,6 +93,37 @@ public sealed class SlashSpark : AnimatedEffect
         float left = 1f - dust.fadeIn / TicksPerFrame;
         return new Vector2(0.3f + dust.velocity.Length() * 0.1f, 0.4f + 0.6f * left) * dust.scale * left;
     }
+}
+
+/// <summary>A long streak that shoots away from a hit and hangs in the air for a while.</summary>
+public sealed class EmberStreak : AnimatedEffect
+{
+    public override string Texture => "MHMod/Content/Effects/SlashSpark";
+    protected override int Frames => 1;
+    protected override int TicksPerFrame => 34;
+    protected override Color Tint => new(255, 210, 190, 30);
+
+    protected override void Move(Dust dust)
+    {
+        dust.velocity *= 0.9f;
+        dust.velocity.Y += 0.05f;
+        dust.rotation = dust.velocity.ToRotation();
+    }
+
+    protected override Vector2 Stretch(Dust dust)
+    {
+        float left = 1f - dust.fadeIn / TicksPerFrame;
+        return new Vector2(0.25f + dust.velocity.Length() * 0.16f, 0.5f + 0.9f * left) * dust.scale * (0.35f + 0.65f * left);
+    }
+}
+
+/// <summary>The ball of fire where a blade bites.</summary>
+public sealed class HeatBurst : AnimatedEffect
+{
+    public override string Texture => "MHMod/Content/Effects/HeatBurst";
+    protected override int Frames => 7;
+    protected override int TicksPerFrame => 2;
+    protected override Color Tint => new(255, 255, 255, 60);
 }
 
 /// <summary>A ring of fire that bursts outwards.</summary>
