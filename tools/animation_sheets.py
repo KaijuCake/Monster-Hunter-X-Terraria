@@ -18,10 +18,6 @@ EFFECTS = ROOT / "Content/Effects"
 FIRE = np.array([(58, 10, 12), (122, 20, 16), (196, 44, 14), (240, 106, 18), (255, 176, 48), (255, 232, 150),
                  (255, 252, 232)], np.uint8)
 
-# The longsword's arc is grey, so the game can tint it with the colour of the spirit gauge.
-STEEL = np.array([(70, 70, 76), (112, 112, 120), (156, 156, 164), (198, 198, 206), (232, 232, 238),
-                  (255, 255, 255)], np.uint8)
-
 
 def load(path):
     return np.array(Image.open(path).convert("RGBA"))[::2, ::2]
@@ -46,11 +42,11 @@ def noise(x, y, seed, wrap_x=None, wrap_y=None):
             + (at(ix, iy + 1) * (1 - fx) + at(ix + 1, iy + 1) * fx) * fy)
 
 
-def paint(heat, ramp=FIRE):
-    """Heat 0..1 to fire colours, or another ramp. Zero and below is empty."""
+def paint(heat):
+    """Heat 0..1 to fire colours. Zero and below is empty."""
     out = np.zeros(heat.shape + (4,), np.uint8)
-    level = np.clip((heat * len(ramp)).astype(int), 0, len(ramp) - 1)
-    out[..., :3] = ramp[level]
+    level = np.clip((heat * len(FIRE)).astype(int), 0, len(FIRE) - 1)
+    out[..., :3] = FIRE[level]
     out[..., 3] = 255
     out[heat <= 0] = 0
     return out
@@ -124,34 +120,58 @@ def slash(size=132, radius=62):
     save(EFFECTS / "FireSlash.png", frames)
 
 
-# --- Longsword: three ribbons that start together at the blade and peel apart, then break into drifting scales. ---
+# --- Longsword: a wing of fire. Red scales ride on it, and its trailing edge splits into claws of flame. ---
 
-def spirit_slash(size=132, radius=62, grow=4, fade=8):
+def spirit_slash(name="SpiritSlash", size=156, radius=62, wide=0.40, claws=4, grow=5, fade=9):
     y, x = np.mgrid[:size, :size] - (size - 1) / 2
     r = np.hypot(x, y) / radius
     behind = -np.degrees(np.arctan2(y, x)) % 360
     frames = []
     for f in range(grow + fade):
-        sweep = [45, 90, 135, 190][min(f, grow - 1)]
+        sweep = [50, 95, 140, 180, 215][min(f, grow - 1)]
         life = max(0, f - grow + 1) / (fade + 1)
-        age = np.clip(behind / sweep, 0, 1)
-        heat = np.zeros((size, size))
-        # Outermost first. Each ribbon is thinner, dimmer and shorter than the one outside it.
-        for rim, drop, wide, bright, reach in [(0.985, 0.02, 0.17, 1.0, 1.0), (0.80, 0.14, 0.085, 0.72, 0.78), (0.67, 0.22, 0.05, 0.55, 0.55)]:
-            a = np.clip(behind / (sweep * reach), 0, 1)
-            middle = rim - drop * a ** 1.4 - 0.05 * life
-            half = wide * (1 - a) ** 0.8 * (1 - 0.6 * life)
-            edge = (r - middle + half) / np.maximum(half, 0.006)  # 0 on the inside, 1 on the outer edge
-            ribbon = np.where((edge > 0) & (edge < 1.15) & (a < 1), bright * (0.35 + 0.65 * edge) * (1 - 0.45 * a), 0)
-            heat = np.maximum(heat, ribbon)
-        # Breaking up: slanted cells fall out of the ribbons one by one, oldest part first.
-        cell = np.random.default_rng(31).random((64, 64))
-        ring = ((r * 15) + behind / 11).astype(int) % 64
-        slot = (behind / 7 - r * 6).astype(int) % 64
-        gone = cell[ring, slot] < life * (0.75 + 0.9 * age)
-        heat = np.where(gone, 0, heat * (1 - 0.35 * life))
-        frames.append(paint(np.where((r < 1) & (heat > 0.1), heat, 0), STEEL))
-    save(EFFECTS / "SpiritSlash.png", frames)
+        a = behind / sweep
+        # The wing is deepest a little behind the blade, and it lifts off outwards as it fades.
+        rim = 1.0 + 0.10 * life - 0.05 * a ** 2
+        depth = wide * np.clip(0.55 + 2.2 * a, 0, 1) * np.clip(1 - a, 0, 1) ** 0.75 * (1 - 0.45 * life)
+        claw = 0.5 + 0.5 * np.cos(np.pi * 2 * (a * claws - r * 2.2 + f * 0.12))
+        depth *= 0.62 + 0.55 * claw ** 2
+        k = (rim - r) / np.maximum(depth, 0.004)  # 0 on the outer edge, 1 on the inner one
+        inside = (k > 0) & (k < 1) & (a < 1)
+        k = np.clip(k, 0, 1)
+        # Rows of scales, each row half a scale along from the last.
+        row = np.floor(r * 13)
+        u, v = r * 13 - row - 0.5, (behind / 10 + row * 0.5) % 1 - 0.5
+        scale = np.hypot(u * 0.9 + 0.25, v * 1.1)
+        plate = np.where(scale < 0.42, 0.10, np.where(scale < 0.56, -0.02, -0.14))
+        lick = noise(r * 14 + f * 0.5, behind / 13 + f * 0.9, 41) - 0.5
+        heat = 1.02 - 0.95 * k ** 0.6 - 0.30 * a + plate * np.clip(k * 3, 0, 1) + 0.28 * lick - 0.35 * life
+        heat = np.maximum(heat, 0.16 * (1 - life))  # the inner part stays a deep red
+        heat = np.where(k < 0.14, np.maximum(heat, 0.92 - 0.45 * a - 0.4 * life), heat)
+        # Whole scales let go, the oldest first.
+        cell = np.random.default_rng(37).random((64, 64))
+        gone = cell[row.astype(int) % 64, np.floor(behind / 10 + row * 0.5).astype(int) % 64] < life * (0.55 + 0.9 * a)
+        # Short flames lean out over the edge.
+        out = (r - rim) / 0.16
+        tongue = noise(behind / 7 + f * 1.3, np.full_like(r, 3.5 + f * 0.4), 43)
+        flame = np.where((out >= 0) & (out < (tongue - 0.42) * 2 * (1 - a) * (1 - life)) & (a < 1), 0.62 - 0.5 * out - 0.3 * life, 0)
+        heat = np.where(inside & ~gone, heat, flame)
+        frames.append(paint(np.where(heat > 0.06, heat, 0)))
+    save(EFFECTS / f"{name}.png", frames)
+
+
+def scale_shard(count=6, size=9):
+    """A single red scale that turns over as it falls, glowing at first."""
+    y, x = np.mgrid[:size, :size] - (size - 1) / 2
+    frames = []
+    for f in range(count):
+        turn, life = f * 0.9, f / (count - 1)
+        u, v = x * np.cos(turn) + y * np.sin(turn), -x * np.sin(turn) + y * np.cos(turn)
+        flat = 0.35 + 0.65 * abs(np.cos(f * 1.1))
+        d = np.hypot(u / 3.9, v / (2.9 * flat)) + np.clip(-u, 0, 9) * 0.06
+        heat = 0.62 - 0.32 * d - 0.35 * life + 0.25 * (np.abs(d - 0.8) < 0.18) * (1 - life)
+        frames.append(paint(np.where(d < 1 - 0.3 * life, np.maximum(heat, 0.12), 0)))
+    save(EFFECTS / "ScaleShard.png", frames)
 
 
 def spirit_thrust(count=6, w=84, h=17):
@@ -164,7 +184,7 @@ def spirit_thrust(count=6, w=84, h=17):
         # Widest near the tip, like a leaf, and the tail lets go first.
         half = (h / 2) * np.clip(1 - along, 0, 1) ** 0.5 * np.clip(along - life * 0.75, 0, 1) ** 1.3 * 1.9 * (1 - 0.5 * life)
         heat = np.where(off < half, 1.05 - 0.6 * off / np.maximum(half, 0.1) - 0.4 * life, 0)
-        frames.append(paint(heat, STEEL))
+        frames.append(paint(heat - 0.25 * (noise(x / 5 - f, y / 2, 45) > 0.55) * (heat > 0.3)))
     save(EFFECTS / "SpiritThrust.png", frames)
 
 
@@ -350,6 +370,8 @@ if __name__ == "__main__":
                lambda r, g, b: (r > 160) & (r - g > 80), 6)
     slash()
     spirit_slash()
+    spirit_slash("SpiritSlashBig", wide=0.60, claws=6)
+    scale_shard()
     spirit_thrust()
     sheath()
     flame_lick()

@@ -40,8 +40,8 @@ public sealed class LongSwordHeld : ModProjectile
     private const int TrailLength = 8;
     private const float ArmLength = 10f;
     private const float SlashRadius = 124f;
-    private const int SlashFrames = 12;
-    private const int SlashFadeFrames = 8;
+    private const int SlashFrames = 14;
+    private const int SlashFadeFrames = 9;
     private const int SlashFadeTicks = 2;
 
     private LongSwordMove Current { get => (LongSwordMove)(int)Projectile.ai[0]; set => Projectile.ai[0] = (float)value; }
@@ -71,6 +71,7 @@ public sealed class LongSwordHeld : ModProjectile
     private float slashSweep;
     private float slashScale;
     private int slashTurn = 1;
+    private bool slashHeavy;
     private int slashAge = SlashFadeFrames * SlashFadeTicks;
     private Vector2 slashPivot;
     private readonly float[] trail = new float[TrailLength];
@@ -369,7 +370,9 @@ public sealed class LongSwordHeld : ModProjectile
                 Pitch = Current == LongSwordMove.Roundslash ? -0.3f : 0.15f, Volume = 0.8f
             }, Owner.Center);
         }
-        offset = MathHelper.Lerp(cut.From, cut.To, Ease((Timer - cut.WindUp) / cut.Swing));
+        // Bursts out of the wind up and eases into the end of the cut.
+        float left = 1f - MathHelper.Clamp((Timer - cut.WindUp) / cut.Swing, 0f, 1f);
+        offset = MathHelper.Lerp(cut.To, cut.From, MathF.Pow(left, 2.4f));
         if (!Local || Timer < cut.WindUp + cut.Swing) return;
 
         switch (Current)
@@ -680,6 +683,8 @@ public sealed class LongSwordHeld : ModProjectile
         bool finishing = !sweeping && slashAge == 0;
         if (!sweeping && !finishing)
         {
+            // The fire keeps rolling on a little after the blade has stopped.
+            if (hitStop == 0) slashAngle += slashTurn * 0.035f;
             slashAge++;
             return;
         }
@@ -692,7 +697,9 @@ public sealed class LongSwordHeld : ModProjectile
         slashSweep += Math.Abs(turn);
         slashAngle = Projectile.rotation;
         slashPivot = Projectile.Center - slashAngle.ToRotationVector2() * ArmLength;
-        slashScale = (Reach + ArmLength) / SlashRadius;
+        if (!finishing) slashHeavy = Current is LongSwordMove.Crescent or LongSwordMove.Spirit3C or LongSwordMove.Roundslash or
+            LongSwordMove.IaiDash or LongSwordMove.HelmFall;
+        slashScale = (Reach + ArmLength) / SlashRadius * (slashHeavy ? 1.14f : 1.06f);
     }
 
     /// <summary>A stab leaves a lance of light instead of an arc.</summary>
@@ -780,7 +787,10 @@ public sealed class LongSwordHeld : ModProjectile
                 : (Projectile.rotation + slashTurn * MathHelper.PiOver2).ToRotationVector2();
             if (Current is LongSwordMove.IaiDash) along = -aim.ToRotationVector2();
             Glitter(PointOnBlade(Main.rand.NextFloat(0.6f, 1f)), along * Main.rand.NextFloat(1f, 4f));
-            // Fire belongs to the Spirit cuts, so the two chains tell themselves apart.
+            if (Main.rand.NextBool(2))
+                Dust.NewDustPerfect(PointOnBlade(Main.rand.NextFloat(0.6f, 1f)), ModContent.DustType<ScaleShard>(),
+                    along.RotatedByRandom(0.5f) * Main.rand.NextFloat(3f, 8f), Scale: Main.rand.NextFloat(0.7f, 1.1f));
+            // More fire on the Spirit cuts, so the two chains tell themselves apart.
             if (LongSwordBalance.IsSpirit(Current) && Current != LongSwordMove.FaintSpirit ||
                 Current is LongSwordMove.IaiDash or LongSwordMove.HelmFall)
                 Flame(PointOnBlade(Main.rand.NextFloat(0.5f, 1f)), along * Main.rand.NextFloat(1f, 4f), 1f);
@@ -877,22 +887,21 @@ public sealed class LongSwordHeld : ModProjectile
     private void DrawSlash(LongSwordItem weapon)
     {
         if (slashAge >= SlashFadeFrames * SlashFadeTicks || slashSweep < 0.25f) return;
-        // The first four frames are longer and longer arcs, the rest burn out.
+        // The first five frames are longer and longer arcs, the rest burn out.
         int row = slashAge > 0 ? SlashFrames - SlashFadeFrames + slashAge / SlashFadeTicks
-            : slashSweep < 1.05f ? 0 : slashSweep < 1.75f ? 1 : slashSweep < 2.5f ? 2 : 3;
-        Texture2D texture = ModContent.Request<Texture2D>(weapon.SlashTexture).Value;
+            : slashSweep < 1.2f ? 0 : slashSweep < 2f ? 1 : slashSweep < 2.8f ? 2 : slashSweep < 3.6f ? 3 : 4;
+        Texture2D texture = ModContent.Request<Texture2D>(slashHeavy ? weapon.HeavySlashTexture : weapon.SlashTexture).Value;
         Rectangle frame = texture.Frame(1, SlashFrames, 0, row);
         SpriteEffects flip = slashTurn < 0 ? SpriteEffects.FlipVertically : SpriteEffects.None;
 
         void Draw(Color color, float scale) => Main.EntitySpriteDraw(texture, slashPivot - Main.screenPosition, frame,
             color, slashAngle, frame.Size() / 2f, slashScale * scale, flip);
 
-        Color tint = parried ? Color.Gold : LevelColor(level);
-        // Spirit cuts are followed by a smaller, warmer echo of themselves.
-        if (LongSwordBalance.IsSpirit(Current) && Current != LongSwordMove.FaintSpirit)
-            Draw(new Color(255, 120, 40, 0) * 0.55f, 0.8f);
-        Draw((tint with { A = 110 }) * 0.9f, 1f);
-        Draw((tint with { A = 0 }) * 0.3f, 1.03f);
+        // The gauge level shows as light along the rim, on top of the fire.
+        Color tint = (parried ? Color.Gold : LevelColor(level)) with { A = 0 };
+        Draw(new Color(255, 120, 40, 0) * 0.35f, 0.84f);
+        Draw(new Color(255, 255, 255, 150), 1f);
+        Draw(tint * (level == 0 && !parried ? 0.12f : 0.3f + 0.1f * level), 1.04f);
     }
 
     private void DrawThrust()
@@ -902,7 +911,7 @@ public sealed class LongSwordHeld : ModProjectile
         Texture2D texture = ModContent.Request<Texture2D>("MHMod/Content/Effects/SpiritThrust").Value;
         Rectangle frame = texture.Frame(1, ThrustFrames, 0, row);
         float length = (Reach + 46f) / frame.Width;
-        Main.EntitySpriteDraw(texture, thrustFrom - Main.screenPosition, frame, LevelColor(level) with { A = 70 },
+        Main.EntitySpriteDraw(texture, thrustFrom - Main.screenPosition, frame, new Color(255, 255, 255, 110),
             thrustAngle, new Vector2(0f, frame.Height / 2f), new Vector2(length, Projectile.scale), SpriteEffects.None);
     }
 

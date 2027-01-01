@@ -57,6 +57,22 @@ public sealed class FlameLick : AnimatedEffect
     }
 }
 
+/// <summary>A red scale torn loose by a cut, glowing as it tumbles down.</summary>
+public sealed class ScaleShard : AnimatedEffect
+{
+    public override string Texture => "MHMod/Content/Effects/ScaleShard";
+    protected override int Frames => 6;
+    protected override int TicksPerFrame => 5;
+    protected override Color Tint => new(255, 255, 255, 200);
+
+    protected override void Move(Dust dust)
+    {
+        dust.velocity *= 0.95f;
+        dust.velocity.Y += 0.14f;
+        dust.rotation += dust.velocity.X * 0.05f;
+    }
+}
+
 /// <summary>A streak that points where it flies.</summary>
 public sealed class SlashSpark : AnimatedEffect
 {

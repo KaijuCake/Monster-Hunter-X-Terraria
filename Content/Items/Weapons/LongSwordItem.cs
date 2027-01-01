@@ -16,6 +16,9 @@ public abstract class LongSwordItem : SwordItem
     public override float BladeLength => 122f;
     public override string SlashTexture => "MHMod/Content/Effects/SpiritSlash";
 
+    /// <summary>The bigger arc of the strongest cuts, with the same layout.</summary>
+    public virtual string HeavySlashTexture => "MHMod/Content/Effects/SpiritSlashBig";
+
     public override void SetDefaults()
     {
         Item.width = Item.height = 52;
