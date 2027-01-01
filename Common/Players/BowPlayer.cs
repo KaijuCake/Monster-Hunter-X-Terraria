@@ -18,8 +18,8 @@ public sealed class BowPlayer : ModPlayer
     public BowCoating Coating { get; private set; }
 
     public CoatingPouch Pouch { get; } = new();
-    /// <summary>Ticks left to show the list of coatings after a change.</summary>
-    public int ShowCoatings { get; private set; }
+    // Ticks left after a change in which holding on takes the coating off.
+    private int recentChange;
     /// <summary>How far away the first enemy in the line of fire is, or null without one.</summary>
     public float? FiringDistance { get; private set; }
 
@@ -141,18 +141,18 @@ public sealed class BowPlayer : ModPlayer
         if (Held is not { IsDrawing: true }) Combo.TickIdle();
 
         Pouch.Tick();
-        if (ShowCoatings > 0) ShowCoatings--;
+        if (recentChange > 0) recentChange--;
         // Measured here and not while drawing, where the cursor is in interface coordinates.
         FiringDistance = HoldsBow ? MeasureFiringDistance() : null;
 
         coatingKeyTicks = Player.controlUseTile ? coatingKeyTicks + 1 : 0;
         bool pressed = coatingKeyTicks == 1;
-        bool heldLong = coatingKeyTicks == UnloadHoldTicks && ShowCoatings > 0;
+        bool heldLong = coatingKeyTicks == UnloadHoldTicks && recentChange > 0;
         // Opening a chest or talking to someone is not a coating change.
         if (!pressed && !heldLong || !HoldsBow || Player.dead || Player.CCed || Player.mouseInterface ||
             Player.tileInteractionHappened || Main.HoveringOverAnNPC || Main.SmartInteractShowingGenuine) return;
         Coating = heldLong ? BowCoating.None : Pouch.Next(Coating);
-        ShowCoatings = 150;
+        recentChange = 150;
         SoundEngine.PlaySound(SoundID.Item149 with { Volume = 0.8f }, Player.Center);
     }
 

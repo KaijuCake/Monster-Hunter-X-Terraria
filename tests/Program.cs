@@ -132,6 +132,18 @@ float heavyRate = 30f * BowgunBalance.Sustained(BowgunBalance.Heavy[0], BowgunBa
 Check(heavyRate > lightRate * 1.1f && heavyRate < lightRate * 1.6f, "the guns stay comparable");
 System.Console.WriteLine("Bowgun smoke checks passed.");
 
+// Common screens at every UI scale the game offers. The bow has the most rows.
+foreach (int screen in new[] { 720, 768, 900, 1080, 1440, 2160 })
+    foreach (float scale in new[] { 0.5f, 1f, 1.5f, 2f })
+        foreach (int rows in new[] { 4, Coatings.Count })
+        {
+            int seen = (int)(screen / scale);
+            int top = AmmoPanelLayout.Top(seen, rows);
+            Check(top >= 0 && top + AmmoPanelLayout.Height(rows) <= seen, "the ammo panel stays on the screen");
+            Check(seen < 600 || top >= AmmoPanelLayout.ClearTop, "the ammo panel clears the hotbar and buffs");
+        }
+System.Console.WriteLine("Ammo panel smoke checks passed.");
+
 foreach (float distance in new[] { 100f, 400f, 900f })
     for (int roll = 0; roll < 12; roll++)
     {

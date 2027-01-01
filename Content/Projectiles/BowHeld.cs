@@ -302,7 +302,8 @@ public sealed class BowHeld : ModProjectile
         if (Weapon is not { } weapon) return false;
         Main.instance.LoadItem(weapon.Type);
         Texture2D texture = TextureAssets.Item[weapon.Type].Value;
-        bool flip = Projectile.direction < 0;
+        // The game resets Projectile.direction after the update, so go by the aim.
+        bool flip = MathF.Cos(aim) < 0f;
         SpriteEffects effects = flip ? SpriteEffects.FlipVertically : SpriteEffects.None;
         Vector2 hand = Projectile.Center - Main.screenPosition + Vector2.UnitY * Projectile.gfxOffY;
         int top = (int)weapon.StringTop.Y, bottom = (int)weapon.StringBottom.Y, clear = (int)weapon.StringTop.X + 1;

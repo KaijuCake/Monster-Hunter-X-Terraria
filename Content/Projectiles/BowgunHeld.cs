@@ -44,6 +44,12 @@ public sealed class BowgunHeld : ModProjectile
     public float ScopeView => Local ? scope : 0f;
     public float ReloadProgress => Current == Move.Reload ? Math.Min(Timer / ReloadTicks, 1f) : 0f;
 
+    /// <summary>
+    /// The side the gun points at. The game sets Projectile.direction back to 1 after every update of a projectile
+    /// that stands still, so that one cannot be used for drawing or for the shield.
+    /// </summary>
+    public int Facing => MathF.Cos(aim) >= 0f ? 1 : -1;
+
     private Player Owner => Main.player[Projectile.owner];
     private BowgunItem? Gun => Owner.HeldItem.ModItem as BowgunItem;
     private BowgunPlayer State => Owner.GetModPlayer<BowgunPlayer>();
@@ -198,7 +204,7 @@ public sealed class BowgunHeld : ModProjectile
     private Vector2 MuzzleOffset(BowgunItem gun)
     {
         Vector2 offset = gun.Muzzle - gun.Grip;
-        if (Projectile.direction < 0) offset.Y = -offset.Y;
+        if (Facing < 0) offset.Y = -offset.Y;
         return offset.RotatedBy(aim) * Projectile.scale;
     }
 
@@ -276,8 +282,7 @@ public sealed class BowgunHeld : ModProjectile
 
     private void Hold(Player player)
     {
-        Projectile.direction = MathF.Cos(aim) >= 0f ? 1 : -1;
-        player.ChangeDir(Projectile.direction);
+        player.ChangeDir(Facing);
         player.heldProj = Projectile.whoAmI;
         // Reloading and resting leave the hotbar free, so the gun can always be put away.
         if (Current is Move.Fire or Move.Snipe or Move.SnipeRecover) player.itemTime = player.itemAnimation = 2;
@@ -285,7 +290,7 @@ public sealed class BowgunHeld : ModProjectile
         // The barrel dips while reloading.
         Projectile.rotation = aim;
         if (Current == Move.Reload)
-            Projectile.rotation += Projectile.direction * 0.5f * MathF.Sin(MathHelper.Pi * ReloadProgress);
+            Projectile.rotation += Facing * 0.5f * MathF.Sin(MathHelper.Pi * ReloadProgress);
         Vector2 forward = Projectile.rotation.ToRotationVector2();
         player.SetCompositeArmFront(true, Player.CompositeArmStretchAmount.ThreeQuarters, Projectile.rotation - MathHelper.PiOver2);
         player.SetCompositeArmBack(true, Player.CompositeArmStretchAmount.Full, Projectile.rotation - MathHelper.PiOver2);
@@ -307,14 +312,14 @@ public sealed class BowgunHeld : ModProjectile
         if (Gun is not { } gun) return false;
         Main.instance.LoadItem(gun.Type);
         Texture2D texture = TextureAssets.Item[gun.Type].Value;
-        bool flip = Projectile.direction < 0;
+        bool flip = Facing < 0;
         Vector2 origin = gun.Grip;
         if (flip) origin.Y = texture.Height - origin.Y;
         Vector2 at = Projectile.Center - Projectile.rotation.ToRotationVector2() * kick - Main.screenPosition +
             Vector2.UnitY * Projectile.gfxOffY;
 
         if (Current == Move.Snipe) DrawSight(gun);
-        Main.EntitySpriteDraw(texture, at, null, lightColor, Projectile.rotation - Projectile.direction * kick * 0.012f,
+        Main.EntitySpriteDraw(texture, at, null, lightColor, Projectile.rotation - Facing * kick * 0.012f,
             origin, Projectile.scale, flip ? SpriteEffects.FlipVertically : SpriteEffects.None);
         return false;
     }

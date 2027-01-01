@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using MHMod.Common.Players;
 using MHMod.Content.Projectiles;
@@ -6,7 +5,6 @@ using MHMod.Core;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.GameContent;
-using Terraria.Localization;
 using Terraria.ModLoader;
 using Terraria.UI;
 
@@ -68,27 +66,6 @@ public sealed class BowCrosshairSystem : ModSystem
         // The bar on top lights up when Dragon Piercer would be in its own best range.
         Bar(center + new Vector2(0f, -34f), 20, 6, Color.Black * 0.6f);
         if (forPiercer) Bar(center + new Vector2(0f, -34f), 18, 4, new Color(255, 140, 20));
-
-        if (bow.ShowCoatings > 0) ListCoatings(bow, center);
-        else if (bow.Coating != BowCoating.None)
-            Utils.DrawBorderString(Main.spriteBatch, $"{bow.Pouch.Left(bow.Coating)}", center + new Vector2(0f, 42f),
-                BowHeld.CoatingColor(bow.Coating), 0.85f, 0.5f);
         return true;
-    }
-
-    /// <summary>Shows every coating and its remaining shots beside the cursor for a moment after a change.</summary>
-    private static void ListCoatings(BowPlayer bow, Vector2 center)
-    {
-        float fade = Math.Min(bow.ShowCoatings / 30f, 1f);
-        for (int i = 0; i < Coatings.Count; i++)
-        {
-            var coating = (BowCoating)i;
-            bool loaded = coating == bow.Coating;
-            string name = Language.GetTextValue($"Mods.MHMod.Bow.Coating.{coating}");
-            string text = coating == BowCoating.None ? name : $"{name}  {bow.Pouch.Left(coating)}/{Coatings.Stats(coating).Charges}";
-            Color color = BowHeld.CoatingColor(coating) * (loaded ? 1f : bow.Pouch.Has(coating) ? 0.6f : 0.25f);
-            Utils.DrawBorderString(Main.spriteBatch, text, center + new Vector2(loaded ? 46f : 40f, (i - Coatings.Count / 2) * 19f - 10f),
-                color * fade, loaded ? 0.95f : 0.8f);
-        }
     }
 }
