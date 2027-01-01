@@ -172,7 +172,7 @@ public sealed class BowgunPlayer : ModPlayer
         // The shield covers the side the gun points at, and only while the gun is at rest.
         if (Held is not { Guarding: true } held ||
             !modifiers.DamageSource.TryGetCausingEntity(out Entity attacker) || attacker is not (NPC or Projectile) ||
-            (attacker.Center.X - Player.Center.X) * held.Projectile.direction < 0f) return;
+            (attacker.Center.X - Player.Center.X) * held.Facing < 0f) return;
         modifiers.FinalDamage *= BowgunBalance.GuardDamageTaken;
         modifiers.Knockback *= 0f;
         guardFlash = 2;
@@ -183,7 +183,7 @@ public sealed class BowgunPlayer : ModPlayer
         if (guardFlash == 0) return;
         guardFlash = 0;
         SoundEngine.PlaySound(SoundID.NPCHit4 with { Pitch = -0.3f }, Player.Center);
-        int side = Held?.Projectile.direction ?? Player.direction;
+        int side = Held?.Facing ?? Player.direction;
         for (int i = 0; i < 12; i++)
             Dust.NewDustPerfect(Player.Center + new Vector2(side * 24f, Main.rand.NextFloat(-18f, 18f)),
                 ModContent.DustType<SlashSpark>(), new Vector2(side * Main.rand.NextFloat(2f, 6f), Main.rand.NextFloat(-4f, 2f)));
