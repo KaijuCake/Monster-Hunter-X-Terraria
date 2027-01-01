@@ -44,7 +44,7 @@ In a single player world, type `/bow` in chat to get both bows and a target dumm
 | Right click | Loads the next coating that has shots left. Hold to take the coating off. |
 | Weapon Special | Dragon Piercer, a slow shot that hits again and again along its path. It charges for 1.5 seconds, or 1.1 straight after a shot. A sidestep cancels it before it fires. |
 
-The crosshair glows orange when the first enemy in the line of fire is at the proper range. Pips under it show the tier, in the color of the coating, and the number is the shots left. The bar over it lights up at Dragon Piercer's own best range, 6 to 22 tiles.
+The crosshair glows orange when the first enemy in the line of fire is at the proper range. Pips under it show the tier, in the color of the coating. A panel at the left edge of the screen lists every coating and its shots left. The bar over it lights up at Dragon Piercer's own best range, 6 to 22 tiles.
 
 | Coating | Effect | Best range in tiles | Shots | One shot back every |
 | --- | --- | --- | --- | --- |
@@ -71,7 +71,7 @@ In a single player world, type `/bowgun` in chat to get both looks of each gun a
 | Weapon Special | Wyvernblast Counter: drops a charge and hops back. A hit in the first quarter second is avoided and sets it off at the attacker for double damage. Otherwise it goes off when shot (1.5x) or touched. 10 seconds to recharge, 4 after a counter. | Sniper shot: hold for a second to aim, release for one huge round that goes through every enemy in line. Letting go early costs nothing. 30 seconds to recharge. |
 | Only this gun | Full movement speed. Double tap left or right, or Weapon Dodge, sidesteps and reloads at once. | Slow on foot. Landing shots in a row adds up to 32% damage. A shield halves damage from the front while not firing or reloading. |
 
-Special ammo is limited and slowly comes back, and an empty special ammo falls back to Normal. Under the crosshair are the loaded rounds, the Special's recharge, the heavy gun's damage bonus and the spare special ammo. Damage and timing are placeholders in `Core/Bowguns.cs`. A new bowgun only needs an item class based on `BowgunItem`. The item sprites come from `python tools/bowgun_sprites.py`.
+Special ammo is limited and slowly comes back, and an empty special ammo falls back to Normal. Under the crosshair are the loaded rounds, the Special's recharge and the heavy gun's damage bonus. The panel at the left edge of the screen lists every ammo as loaded, magazine size and spare. Damage and timing are placeholders in `Core/Bowguns.cs`. A new bowgun only needs an item class based on `BowgunItem`. The item sprites come from `python tools/bowgun_sprites.py`.
 
 ## Try the Rathalos fight
 

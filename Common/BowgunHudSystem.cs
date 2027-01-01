@@ -10,7 +10,7 @@ using Terraria.UI;
 
 namespace MHMod.Common;
 
-/// <summary>A crosshair with the loaded rounds, spare ammo, reload and Special under it.</summary>
+/// <summary>A crosshair with the loaded rounds, reload and Special under it. <see cref="AmmoPanelSystem"/> has the rest.</summary>
 public sealed class BowgunHudSystem : ModSystem
 {
     public override void ModifyInterfaceLayers(List<GameInterfaceLayer> layers)
@@ -68,8 +68,6 @@ public sealed class BowgunHudSystem : ModSystem
         Gauge(42f, 1f - wait / (float)full, wait == 0 ? Color.OrangeRed : Color.Gray);
         if (gun.Heavy && state.Barrage.Level > 0)
             Gauge(49f, state.Barrage.Level / (float)BowgunBalance.BarrageMax, Color.Gold);
-        if (!spec.Endless)
-            Utils.DrawBorderString(Main.spriteBatch, $"+{magazine.Spare}", center + new Vector2(26f, 24f), color, 0.75f);
         return true;
     }
 }

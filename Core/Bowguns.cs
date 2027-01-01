@@ -33,6 +33,10 @@ public sealed class BowgunMagazine
     public AmmoSpec Current => specs[Index];
     public int Loaded => loaded[Index];
     public int Spare => spare[Index];
+    public int Count => specs.Length;
+    public AmmoSpec Spec(int index) => specs[index];
+    public int LoadedOf(int index) => loaded[index];
+    public int SpareOf(int index) => spare[index];
     public bool CanReload => Loaded < Current.Magazine && (Current.Endless || Spare > 0);
 
     /// <summary>Fills every magazine and the whole stock.</summary>
