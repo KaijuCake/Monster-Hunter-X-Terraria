@@ -41,6 +41,42 @@ Mods: {
 				Tooltip: "{$Mods.MHMod.Items.RathalosBow.Tooltip}"
 			}
 
+			RathalosLightBowgun: {
+				DisplayName: Rathalos Light Bowgun
+				Tooltip:
+					'''
+					Left click to fire quick bursts, reloads when empty
+					Right click to change ammo: Normal, Flaming, Poison, Sticky
+					Double tap left or right to sidestep, which also reloads
+					Press Weapon Special for Wyvernblast Counter: drop a charge and hop back
+					A hit taken right then is avoided and sets the charge off in the attacker's face
+					Otherwise shoot the charge, or let an enemy touch it
+					'''
+			}
+
+			RathalosLightBowgun_Lv6: {
+				DisplayName: Rathalos Light Bowgun (Level 6)
+				Tooltip: "{$Mods.MHMod.Items.RathalosLightBowgun.Tooltip}"
+			}
+
+			TrialHeavyBowgun: {
+				DisplayName: Trial Heavy Bowgun
+				Tooltip:
+					'''
+					Left click to fire, reloads when empty
+					Right click to change ammo: Normal, Pierce, Spread, Cluster
+					Landing shots in a row raises damage
+					While not firing or reloading, its shield halves damage from the front
+					Hold Weapon Special to aim a sniper shot, release once the sight turns orange
+					Slows you down
+					'''
+			}
+
+			TrialHeavyBowgun_Lv6: {
+				DisplayName: Trial Heavy Bowgun (Level 6)
+				Tooltip: "{$Mods.MHMod.Items.TrialHeavyBowgun.Tooltip}"
+			}
+
 			MightBerry: {
 				DisplayName: Might Berry
 				Tooltip:
@@ -192,6 +228,12 @@ Mods: {
 			BowHeld.DisplayName: Bow
 			BowArrow.DisplayName: Arrow
 			DragonPiercer.DisplayName: Dragon Piercer
+			BowgunHeld.DisplayName: Bowgun
+			BowgunShot.DisplayName: Bowgun Shot
+			ClusterBomb.DisplayName: Cluster Bomb
+			BowgunBlast.DisplayName: Explosion
+			WyvernblastMine.DisplayName: Wyvernblast
+			SniperShot.DisplayName: Sniper Shot
 			HornCall.DisplayName: Horn Call
 			RathalosFireball.DisplayName: Fireball
 			RathalosGroundFire.DisplayName: Burning Ground
@@ -201,6 +243,20 @@ Mods: {
 			HeavyReady: Heavy Slash ready!
 			TrueReady: True Slash ready!
 			Parry: Parry!
+		}
+
+		Bowgun: {
+			Counter: Counter!
+
+			Ammo: {
+				Normal: Normal Ammo
+				Flaming: Flaming Ammo
+				Poison: Poison Ammo
+				Sticky: Sticky Ammo
+				Pierce: Pierce Ammo
+				Spread: Spread Ammo
+				Cluster: Cluster Bomb
+			}
 		}
 
 		Bow: {

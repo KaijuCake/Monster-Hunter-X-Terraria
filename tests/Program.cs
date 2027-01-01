@@ -105,6 +105,33 @@ Check(Coatings.BuildupNeeded(true, 0) > Coatings.BuildupNeeded(false, 0) &&
     Coatings.BuildupNeeded(false, 1) > Coatings.BuildupNeeded(false, 0), "ailments get harder to repeat");
 System.Console.WriteLine("Bow smoke checks passed.");
 
+var gun = new BowgunMagazine(BowgunBalance.Light);
+for (int i = 0; i < 6; i++) Check(gun.TryUse(), "a full magazine fires");
+Check(!gun.TryUse() && gun.Reload() && gun.Loaded == 6 && !gun.CanReload, "normal ammo always reloads");
+gun.Next();
+int pulls = 0;
+while (gun.TryUse() || gun.Reload()) if (++pulls > 99) break;
+Check(pulls == 16 + 3 && gun.Loaded == 0 && gun.Spare == 0, "special ammo runs out");
+for (int i = 0; i < gun.Current.RefillTicks; i++) gun.Tick();
+Check(gun.Spare == 1 && gun.Reload() && gun.Loaded == 1, "special ammo comes back");
+for (int i = 0; i < 100000; i++) gun.Tick();
+Check(gun.Loaded + gun.Spare == gun.Current.Stock, "special ammo stops at its limit");
+for (int i = 0; i < 3; i++) gun.Next();
+Check(gun.Index == 0, "ammo cycles");
+var barrage = new BowgunBarrage();
+barrage.Hit(1);
+barrage.Hit(1);
+Check(barrage.Level == 1, "a shot counts once");
+for (int i = 2; i < 20; i++) barrage.Hit(i);
+Check(barrage.Level == BowgunBalance.BarrageMax, "a barrage has a limit");
+for (int i = 0; i < BowgunBalance.BarrageTicks; i++) barrage.Tick();
+Check(barrage.Level == 0 && BowgunBalance.BarrageTicks > BowgunBalance.HeavyReload, "a barrage outlasts a reload, then ends");
+// Base damage of the level 1 guns. Heavy should win a straight damage race, without leaving light behind.
+float lightRate = 9f * BowgunBalance.Sustained(BowgunBalance.Light[0], BowgunBalance.LightReload);
+float heavyRate = 30f * BowgunBalance.Sustained(BowgunBalance.Heavy[0], BowgunBalance.HeavyReload);
+Check(heavyRate > lightRate * 1.1f && heavyRate < lightRate * 1.6f, "the guns stay comparable");
+System.Console.WriteLine("Bowgun smoke checks passed.");
+
 foreach (float distance in new[] { 100f, 400f, 900f })
     for (int roll = 0; roll < 12; roll++)
     {
