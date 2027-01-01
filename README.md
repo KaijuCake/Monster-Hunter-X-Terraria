@@ -110,8 +110,8 @@ The moving art is built from the still sprites, so a changed sprite only needs `
 | Layer | Where | Use it for |
 | --- | --- | --- |
 | Glow strip | `<Sprite>_Glow.png`, drawn at full brightness over the sprite | Parts that burn. Set `GlowTexture` on a sword, and pick the lit colours in the script. |
-| Slash arc | `Content/Effects/FireSlash.png`. The longsword has its own wings of fire and scales, `SpiritSlash.png` and `SpiritSlashBig.png`, and `SpiritThrust.png` for stabs | Swings. It grows with the blade, then burns out. Override `SlashTexture` for another element. |
-| Effects | `Content/Dusts/FireEffects.cs` | `FlameLick`, `ScaleShard`, `SlashSpark`, `ShockRing` and `ImpactFlash`, spawned like any dust. |
+| Slash arc | `Content/Effects/FireSlash.png`. The longsword has its own wings of fire and scales: `WingSlash.png` and `WingSlashBig.png` for cuts, `SpinSlash.png` for spins and dives, `SpiritThrust.png` for stabs | Swings. It grows with the blade, then burns out. Override `SlashTexture` for another element. |
+| Effects | `Content/Dusts/FireEffects.cs` | `FlameLick`, `ScaleShard`, `EmberStreak`, `HeatBurst`, `SlashSpark`, `ShockRing` and `ImpactFlash`, spawned like any dust. |
 | Wingbeat | `Rathalos_Fly.png` and its glow | Cut from the still picture into wings, tail and body. |
 
 ## Try the buff items and horns

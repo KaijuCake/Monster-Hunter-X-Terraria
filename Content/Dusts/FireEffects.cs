@@ -95,6 +95,37 @@ public sealed class SlashSpark : AnimatedEffect
     }
 }
 
+/// <summary>A long streak that shoots away from a hit and hangs in the air for a while.</summary>
+public sealed class EmberStreak : AnimatedEffect
+{
+    public override string Texture => "MHMod/Content/Effects/SlashSpark";
+    protected override int Frames => 1;
+    protected override int TicksPerFrame => 34;
+    protected override Color Tint => new(255, 210, 190, 30);
+
+    protected override void Move(Dust dust)
+    {
+        dust.velocity *= 0.9f;
+        dust.velocity.Y += 0.05f;
+        dust.rotation = dust.velocity.ToRotation();
+    }
+
+    protected override Vector2 Stretch(Dust dust)
+    {
+        float left = 1f - dust.fadeIn / TicksPerFrame;
+        return new Vector2(0.25f + dust.velocity.Length() * 0.16f, 0.5f + 0.9f * left) * dust.scale * (0.35f + 0.65f * left);
+    }
+}
+
+/// <summary>The ball of fire where a blade bites.</summary>
+public sealed class HeatBurst : AnimatedEffect
+{
+    public override string Texture => "MHMod/Content/Effects/HeatBurst";
+    protected override int Frames => 7;
+    protected override int TicksPerFrame => 2;
+    protected override Color Tint => new(255, 255, 255, 60);
+}
+
 /// <summary>A ring of fire that bursts outwards.</summary>
 public sealed class ShockRing : AnimatedEffect
 {

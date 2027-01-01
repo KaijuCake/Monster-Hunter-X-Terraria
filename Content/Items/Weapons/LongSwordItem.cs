@@ -14,10 +14,13 @@ public abstract class LongSwordItem : SwordItem
 {
     public override Vector2 Grip => new(27f, 94f);
     public override float BladeLength => 122f;
-    public override string SlashTexture => "MHMod/Content/Effects/SpiritSlash";
+    public override string SlashTexture => "MHMod/Content/Effects/WingSlash";
 
-    /// <summary>The bigger arc of the strongest cuts, with the same layout.</summary>
-    public virtual string HeavySlashTexture => "MHMod/Content/Effects/SpiritSlashBig";
+    /// <summary>The bigger picture of the strongest cuts, with the same layout.</summary>
+    public virtual string HeavySlashTexture => "MHMod/Content/Effects/WingSlashBig";
+
+    /// <summary>The arc that follows the blade through spins, dashes and dives.</summary>
+    public virtual string SpinTexture => "MHMod/Content/Effects/SpinSlash";
 
     public override void SetDefaults()
     {

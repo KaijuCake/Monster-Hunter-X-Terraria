@@ -136,23 +136,23 @@ public static class LongSwordBalance
 {
     public static readonly LongSwordCut[] Cuts =
     {
-        new(-135f, 70f, 4, 9, 6, 1f, 10f),      // Overhead
-        new(0f, 0f, 4, 7, 5, 0.75f, 7f),        // Stab
-        new(105f, -115f, 4, 9, 6, 0.95f, 9f),   // Rising
-        new(-150f, 95f, 6, 10, 9, 1.35f, 14f),  // Crescent
+        new(-135f, 70f, 2, 7, 4, 0.72f, 7f), // Overhead
+        new(0f, 0f, 2, 7, 3, 0.55f, 5f), // Stab
+        new(105f, -115f, 2, 7, 4, 0.7f, 6.5f), // Rising
+        new(-150f, 95f, 3, 9, 7, 1.05f, 10f), // Crescent
 
-        new(-135f, 70f, 6, 9, 12, 0.7f, 0f),    // FaintSpirit
-        new(-140f, 80f, 5, 9, 5, 1.5f, 0f),     // Spirit1
-        new(105f, -130f, 5, 9, 5, 1.6f, 0f),    // Spirit2
-        new(-130f, 70f, 5, 6, 0, 0.75f, 0f),    // Spirit3A
-        new(70f, -110f, 1, 6, 0, 0.85f, 0f),    // Spirit3B
-        new(-130f, 95f, 5, 8, 7, 1.5f, 0f),     // Spirit3C
-        new(-170f, 250f, 9, 13, 18, 3f, 0f),    // Roundslash
+        new(-135f, 70f, 6, 9, 12, 0.7f, 0f), // FaintSpirit
+        new(-140f, 80f, 3, 8, 3, 1.5f, 0f), // Spirit1
+        new(105f, -130f, 3, 8, 3, 1.6f, 0f), // Spirit2
+        new(-130f, 70f, 3, 6, 0, 0.75f, 0f), // Spirit3A
+        new(70f, -110f, 1, 6, 0, 0.85f, 0f), // Spirit3B
+        new(-130f, 95f, 4, 8, 7, 1.5f, 0f), // Spirit3C
+        new(-170f, 250f, 7, 13, 16, 3f, 0f), // Roundslash
 
-        new(140f, -60f, 1, 6, 0, 0.9f, 6f),     // IaiFirst
-        new(-60f, 75f, 3, 7, 9, 1.1f, 6f),      // IaiSecond
+        new(140f, -60f, 1, 6, 0, 0.9f, 6f), // IaiFirst
+        new(-60f, 75f, 3, 7, 9, 1.1f, 6f), // IaiSecond
 
-        new(-115f, 80f, 3, 8, 3, 1.1f, 0f),     // Riposte, the answer to a parried blow
+        new(-115f, 80f, 3, 8, 3, 1.1f, 0f), // Riposte, the answer to a parried blow
     };
 
     public static bool IsCut(LongSwordMove move) => (int)move < Cuts.Length;

@@ -30,7 +30,12 @@ public sealed class LongSwordHeld : ModProjectile
     private const float GuardLength = 24f;
     private const float DrawLength = 36f;
     private const int SheatheTurn = 7;
-    private const int ThrustFrames = 6;
+    private const int ThrustFrames = 7;
+    private const int WingFrames = 8;
+    private const int WingFrameTicks = 3;
+    private const float WingRadius = 128f;
+    /// <summary>The fire reaches a little past the steel, and it cuts as far as it looks.</summary>
+    private const float FlameReach = 1.12f;
     private const float RaisedPose = -165f;
     private const int ThrustTicks = 13;
     private const int ThrustRest = 16;
@@ -71,13 +76,24 @@ public sealed class LongSwordHeld : ModProjectile
     private float slashSweep;
     private float slashScale;
     private int slashTurn = 1;
-    private bool slashHeavy;
+    private readonly List<Wing> wings = new();
+    private LongSwordMove wingMove = LongSwordMove.Rest;
+    private float wingTimer;
     private int slashAge = SlashFadeFrames * SlashFadeTicks;
     private Vector2 slashPivot;
     private readonly float[] trail = new float[TrailLength];
     private readonly List<int> marked = new();
 
     public bool Started => started;
+
+    /// <summary>One cut's picture. It is all there from the first moment and then burns away towards the end of the cut.</summary>
+    private sealed class Wing
+    {
+        public int Age;
+        public float Aim, Scale;
+        public bool Flip, Heavy, Parried;
+        public Color Rim;
+    }
 
     private Player Owner => Main.player[Projectile.owner];
     private LongSwordPlayer State => Owner.GetModPlayer<LongSwordPlayer>();
@@ -162,6 +178,7 @@ public sealed class LongSwordHeld : ModProjectile
         Hold(player);
         TrackSlash();
         TrackThrust();
+        TrackWings();
         Effects();
     }
 
@@ -412,7 +429,8 @@ public sealed class LongSwordHeld : ModProjectile
                 return;
             }
         }
-        if (rested) Projectile.Kill();
+        // The sword stays out until the last cut has burnt away, and still takes the next press.
+        if (rested && wings.Count == 0) Projectile.Kill();
     }
 
     private float CursorAngle() => (Main.MouseWorld - Owner.MountedCenter).ToRotation();
@@ -584,7 +602,7 @@ public sealed class LongSwordHeld : ModProjectile
         float turn = MathHelper.WrapAngle(Projectile.rotation - previousAngle);
         for (int i = 1; i <= samples; i++)
         {
-            Vector2 tip = Projectile.Center + (previousAngle + turn * i / samples).ToRotationVector2() * Reach;
+            Vector2 tip = Projectile.Center + (previousAngle + turn * i / samples).ToRotationVector2() * Reach * FlameReach;
             if (Touches(Owner.MountedCenter, tip, 26f)) return true;
         }
         return false;
@@ -620,7 +638,8 @@ public sealed class LongSwordHeld : ModProjectile
     {
         Weapon?.ApplyElement(target);
         bool heavy = Current is LongSwordMove.Roundslash or LongSwordMove.Crescent or LongSwordMove.Spirit3C;
-        if (Current != LongSwordMove.Aftercut) hitStop = Math.Max(hitStop, heavy ? 4 : 2);
+        if (Current != LongSwordMove.Aftercut) hitStop = Math.Max(hitStop, heavy ? 3 : 1);
+        if (heavy && Current != LongSwordMove.Roundslash) Shake(4f);
         ImpactEffects(target);
         if (Current is LongSwordMove.IaiDash or LongSwordMove.HelmFall && !marked.Contains(target.whoAmI))
             marked.Add(target.whoAmI);
@@ -678,7 +697,7 @@ public sealed class LongSwordHeld : ModProjectile
     /// <summary>Follows the arc the blade has cut, so the slash grows with the swing and then burns out in place.</summary>
     private void TrackSlash()
     {
-        bool sweeping = Dangerous && Current is not (LongSwordMove.Stab or LongSwordMove.HelmThrust);
+        bool sweeping = Current == LongSwordMove.Roundslash && Dangerous || Current is LongSwordMove.IaiDash or LongSwordMove.HelmFall;
         // A swing's last step and the move after it share a tick, so that tick still belongs to the arc.
         bool finishing = !sweeping && slashAge == 0;
         if (!sweeping && !finishing)
@@ -697,9 +716,33 @@ public sealed class LongSwordHeld : ModProjectile
         slashSweep += Math.Abs(turn);
         slashAngle = Projectile.rotation;
         slashPivot = Projectile.Center - slashAngle.ToRotationVector2() * ArmLength;
-        if (!finishing) slashHeavy = Current is LongSwordMove.Crescent or LongSwordMove.Spirit3C or LongSwordMove.Roundslash or
-            LongSwordMove.IaiDash or LongSwordMove.HelmFall;
-        slashScale = (Reach + ArmLength) / SlashRadius * (slashHeavy ? 1.14f : 1.06f);
+        slashScale = (Reach + ArmLength) / SlashRadius * FlameReach;
+    }
+
+    /// <summary>Which way around the player the blade goes: 1 is clockwise.</summary>
+    private int SwingWay => IsCut ? Direction * (Cut.To < Cut.From ? -1 : 1) : slashTurn;
+
+    private void TrackWings()
+    {
+        // Hit pauses hold the blade, not the fire, so a chain keeps its flow.
+        foreach (Wing wing in wings) wing.Age++;
+        wings.RemoveAll(wing => wing.Age >= WingFrames * WingFrameTicks);
+        // A move's clock only runs back when a new one starts, also when the same cut comes twice.
+        bool begun = Current != wingMove || Timer < wingTimer;
+        wingMove = Current;
+        wingTimer = Timer;
+        if (!begun) return;
+        if (!IsCut || Current is LongSwordMove.Stab or LongSwordMove.Roundslash) return;
+        bool heavy = Current is LongSwordMove.Crescent or LongSwordMove.Spirit3C;
+        wings.Add(new Wing
+        {
+            Aim = aim,
+            Flip = SwingWay < 0,
+            Heavy = heavy,
+            Scale = (Reach + ArmLength) / WingRadius * FlameReach,
+            Rim = Current == LongSwordMove.Riposte ? Color.Gold : LevelColor(level),
+            Parried = Current == LongSwordMove.Riposte
+        });
     }
 
     /// <summary>A stab leaves a lance of light instead of an arc.</summary>
@@ -737,10 +780,19 @@ public sealed class LongSwordHeld : ModProjectile
             : Vector2.Clamp(PointOnBlade(0.7f), target.TopLeft, target.BottomRight);
         Vector2 along = lingering ? (aim + Main.rand.NextFloat(-0.9f, 0.9f)).ToRotationVector2()
             : Current is LongSwordMove.Stab or LongSwordMove.IaiDash or LongSwordMove.HelmThrust ? aim.ToRotationVector2()
-            : (Projectile.rotation + slashTurn * MathHelper.PiOver2).ToRotationVector2();
-        float power = Current == LongSwordMove.Roundslash || lingering && !helmCuts ? 1.5f : 0.75f + 0.1f * level;
+            : (Projectile.rotation + SwingWay * MathHelper.PiOver2).ToRotationVector2();
+        bool big = Current is LongSwordMove.Roundslash or LongSwordMove.Crescent or LongSwordMove.Spirit3C || lingering && !helmCuts;
+        float power = (big ? 1.35f : 0.85f) + 0.06f * level;
+        // A ball of fire on the target, and a spray that flies out behind it, away from the player.
+        Vector2 through = lingering ? along : Vector2.Lerp(along, aim.ToRotationVector2(), 0.7f).SafeNormalize(Vector2.UnitX);
+        Dust.NewDustPerfect(Vector2.Lerp(at, target.Center, 0.6f), ModContent.DustType<HeatBurst>(), Vector2.Zero, Scale: power);
         Dust.NewDustPerfect(at, ModContent.DustType<ImpactFlash>(), Vector2.Zero, Scale: power).rotation = along.ToRotation();
-        Sparks(at, along * 11f, (int)(7 * power), 0.6f);
+        for (int i = 0; i < (big ? 18 : 9); i++)
+            Dust.NewDustPerfect(target.Center + Main.rand.NextVector2Circular(8f, 8f), ModContent.DustType<EmberStreak>(),
+                through.RotatedByRandom(0.3f) * Main.rand.NextFloat(5f, big ? 21f : 15f), Scale: Main.rand.NextFloat(0.8f, 1.5f));
+        for (int i = 0; i < (big ? 7 : 3); i++)
+            Dust.NewDustPerfect(at, ModContent.DustType<ScaleShard>(),
+                through.RotatedByRandom(0.7f) * Main.rand.NextFloat(3f, 11f), Scale: Main.rand.NextFloat(0.8f, 1.3f));
         if (lingering) SoundEngine.PlaySound(SoundID.Item1 with { Pitch = 0.6f, Volume = 0.6f, MaxInstances = 4 }, at);
     }
 
@@ -784,7 +836,7 @@ public sealed class LongSwordHeld : ModProjectile
         if (Dangerous)
         {
             Vector2 along = Current is LongSwordMove.Stab or LongSwordMove.HelmThrust ? aim.ToRotationVector2()
-                : (Projectile.rotation + slashTurn * MathHelper.PiOver2).ToRotationVector2();
+                : (Projectile.rotation + SwingWay * MathHelper.PiOver2).ToRotationVector2();
             if (Current is LongSwordMove.IaiDash) along = -aim.ToRotationVector2();
             Glitter(PointOnBlade(Main.rand.NextFloat(0.6f, 1f)), along * Main.rand.NextFloat(1f, 4f));
             if (Main.rand.NextBool(2))
@@ -857,6 +909,7 @@ public sealed class LongSwordHeld : ModProjectile
             Main.EntitySpriteDraw(texture, at, null, color, angle + spriteAngle, origin, Projectile.scale, flip);
 
         DrawSlash(weapon);
+        DrawWings(weapon);
         DrawThrust();
 
         // Zero alpha makes these layers glow.
@@ -890,7 +943,7 @@ public sealed class LongSwordHeld : ModProjectile
         // The first five frames are longer and longer arcs, the rest burn out.
         int row = slashAge > 0 ? SlashFrames - SlashFadeFrames + slashAge / SlashFadeTicks
             : slashSweep < 1.2f ? 0 : slashSweep < 2f ? 1 : slashSweep < 2.8f ? 2 : slashSweep < 3.6f ? 3 : 4;
-        Texture2D texture = ModContent.Request<Texture2D>(slashHeavy ? weapon.HeavySlashTexture : weapon.SlashTexture).Value;
+        Texture2D texture = ModContent.Request<Texture2D>(weapon.SpinTexture).Value;
         Rectangle frame = texture.Frame(1, SlashFrames, 0, row);
         SpriteEffects flip = slashTurn < 0 ? SpriteEffects.FlipVertically : SpriteEffects.None;
 
@@ -904,13 +957,33 @@ public sealed class LongSwordHeld : ModProjectile
         Draw(tint * (level == 0 && !parried ? 0.12f : 0.3f + 0.1f * level), 1.04f);
     }
 
+    private void DrawWings(LongSwordItem weapon)
+    {
+        foreach (Wing wing in wings)
+        {
+            Texture2D texture = ModContent.Request<Texture2D>(wing.Heavy ? weapon.HeavySlashTexture : weapon.SlashTexture).Value;
+            Rectangle frame = texture.Frame(1, WingFrames, 0, wing.Age / WingFrameTicks);
+            SpriteEffects flip = wing.Flip ? SpriteEffects.FlipVertically : SpriteEffects.None;
+            Vector2 at = Owner.MountedCenter - Main.screenPosition + Vector2.UnitY * Owner.gfxOffY;
+            // Lands big, then keeps pushing outwards while it burns away.
+            float scale = wing.Scale * (1f + 0.004f * wing.Age);
+
+            void Draw(Color color, float size) => Main.EntitySpriteDraw(texture, at, frame, color, wing.Aim,
+                frame.Size() / 2f, scale * size, flip);
+
+            Draw(new Color(255, 255, 255, 190), 1f);
+            Draw((wing.Rim with { A = 0 }) * (wing.Parried || level > 0 ? 0.3f + 0.08f * level : 0.1f), 1.04f);
+            Draw(new Color(255, 110, 40, 0) * 0.35f, 0.97f);
+        }
+    }
+
     private void DrawThrust()
     {
         int row = thrustAge / 3;
         if (row >= ThrustFrames) return;
         Texture2D texture = ModContent.Request<Texture2D>("MHMod/Content/Effects/SpiritThrust").Value;
         Rectangle frame = texture.Frame(1, ThrustFrames, 0, row);
-        float length = (Reach + 46f) / frame.Width;
+        float length = (Reach * FlameReach + 40f) / frame.Width;
         Main.EntitySpriteDraw(texture, thrustFrom - Main.screenPosition, frame, new Color(255, 255, 255, 110),
             thrustAngle, new Vector2(0f, frame.Height / 2f), new Vector2(length, Projectile.scale), SpriteEffects.None);
     }
