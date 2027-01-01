@@ -136,7 +136,7 @@ Berries, drinks and horns stack with each other. Horns are reusable and reach te
 
 ## Try the cat companion
 
-In a single player world, type `/cat` in chat to get the Trail Lantern, then use it to call Wick. Wick is an original lantern cat in the role of a hunter's helper. It goes in the pet slot, gives a little light and does not fight.
+In a single player world, type `/cat` in chat to get the Trail Lantern, then use it to call Wick. Wick is an original lantern cat in a ranger's hat and coat, in the role of a hunter's helper. It goes in the pet slot, gives a little light and does not fight.
 
 | When | Wick |
 | --- | --- |

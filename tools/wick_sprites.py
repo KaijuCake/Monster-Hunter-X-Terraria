@@ -1,6 +1,6 @@
 """Draws the Wick companion sheets: python3 tools/wick_sprites.py
 
-Wick is an original lantern cat. Every pose is built from the parts below on a 32x26 grid,
+Wick is an original lantern cat in a ranger's hat and coat, with a bedroll on his back. Every pose is built from the parts below on a 32x26 grid,
 then doubled to Terraria's 2x2 pixels. Frames run top to bottom in the order of ANIMATIONS,
 which must match the ranges in Content/Projectiles/Pets/Wick.cs.
 """
@@ -16,6 +16,7 @@ PAL = {
     "e": (255, 214, 72), "E": (46, 24, 40), "w": (255, 250, 232),
     "t": (38, 156, 150), "T": (22, 102, 112), "u": (92, 212, 190),
     "b": (122, 82, 50), "B": (82, 52, 40), "m": (112, 104, 122), "M": (70, 62, 84),
+    "g": (116, 146, 74), "G": (74, 102, 62), "h": (152, 180, 94), "f": (240, 104, 92), "F": (186, 62, 72),
     "y": (255, 196, 72), "Y": (255, 244, 176), "o": (244, 128, 44),
 }
 GLOWING = "yYo"
@@ -93,13 +94,17 @@ def scarf(f, x, y, sway, stream=0):
 
 
 def torso(f, x, y, squash=0):
-    rows = ["rrrccc", "rRrccc", "rrrccc", "rrrcCC"]
+    f.stamp([".fc", "fFc", "fFC", ".FC"], x - 3, y - squash)          # bedroll
+    rows = ["gggghc", "gGgghc", "bbbyBb", "GgggGC"]                  # coat and belt
     f.stamp(rows[: 4 - squash], x, y)
-    f.stamp(["bB", "bb"], x, y + 2 - squash, False)      # satchel on the hip
 
 
 def head(f, x, y, face="open", back=False):
     f.stamp((EARS_BACK if back else EARS) + FACE[face], x, y)
+    f.stamp(EARS_BACK if back else EARS, x, y - 1)           # the ears poke through the hat
+    f.stamp([".hg.", "gggG", "gggG", "bbbb"], x + 3, y - 2)
+    f.put({(x + 4, y): "F", (x + 3, y - 1): "f", (x + 2, y - 2): "f"}, False)      # feather
+    f.stamp(["Ghgggggggggh"], x - 1, y + 2)
 
 
 def collar(f, x, y):
@@ -120,7 +125,7 @@ def leg(f, x, y, foot, lift=0, far=False):
 
 
 def arm(f, x, y, dx, dy, far=False):
-    a, b = ("R", "C") if far else ("l", "c")
+    a, b = ("G", "C") if far else ("h", "c")
     part = {}
     n = max(abs(dx), abs(dy), 1)
     for i in range(n + 1):
@@ -204,7 +209,7 @@ def curl(i):
     """Asleep in a ball, with the lantern set down in front."""
     f = Frame()
     up = int(i in (1, 2))
-    rows = ["...rRrrRrr...", ".rrRrrRrrRrr.", "rrrRrrRrrRrrr", "rrrrrrrrrrrrr", "RrrrrrrrrrrrR", ".CCrrrrrrrCC."]
+    rows = ["...rRrrRrr...", ".rrRrrRrrRrr.", "rrrGggGggGrrr", "rrggggggggggr", "RrrrrrrrrrrrR", ".CCrrrrrrrCC."]
     if up:
         rows = rows[:3] + [rows[3]] + rows[3:]
     f.stamp(rows, 7, FLOOR + 1 - len(rows))
@@ -270,8 +275,8 @@ def main():
          items / "TrailLantern.png")
     face = Image.new("RGBA", (16, 16), PAL["T"] + (255,))
     f = Frame()
-    head(f, 3, 3)
-    collar(f, 4, 11)
+    head(f, 3, 4)
+    collar(f, 4, 12)
     for (x, y), c in f.px.items():
         if 0 <= x < 16 and 0 <= y < 16:
             face.putpixel((x, y), PAL[c] + (255,))
