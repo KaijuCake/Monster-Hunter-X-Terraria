@@ -80,6 +80,26 @@ The moving art is built from the still sprites, so a changed sprite only needs `
 | Effects | `Content/Dusts/FireEffects.cs` | `FlameLick`, `SlashSpark`, `ShockRing` and `ImpactFlash`, spawned like any dust. |
 | Wingbeat | `Rathalos_Fly.png` and its glow | Cut from the still picture into wings, tail and body. |
 
+## Try the buff items and horns
+
+In a single player world, type `/buffitems` in chat to get 20 of each consumable and one of each horn. This is a testing aid until they can be obtained.
+
+| Item | Effect |
+| --- | --- |
+| Might Berry | +8% damage for 3 minutes |
+| Demon Drug | +15% damage for 5 minutes |
+| Mega Demon Drug | +30% damage until death, replaces Demon Drug |
+| Adamant Berry | +6 defense for 3 minutes |
+| Armor Juice | +12 defense for 5 minutes |
+| Mega Armorskin Potion | +20 defense and 15% less damage taken until death, replaces Armor Juice |
+| Field Horn | Water Candle effect on the user for 3 minutes |
+| Health Horn | Heals the team for 25% of maximum life, 45 second cooldown |
+| Antidote Horn | Cures the team of debuffs that the Nurse can remove |
+| Demon Horn | +5% damage for the team for 3 minutes |
+| Armor Horn | +4 defense for the team for 3 minutes |
+
+Berries, drinks and horns stack with each other. Horns are reusable and reach teammates within 100 tiles. Players without a team count as one team unless both have PvP on. The numbers are placeholders in `Core/SupportBalance.cs`. The sprites, buff icons and horn sound are placeholders made by `python tools/support_sprites.py`.
+
 ## Parallel work
 
 Claim one row per branch. Keep the shared contracts stable and coordinate changes to MHMod.cs, Core and localization with the integrator. Paths for planned content can be created when needed.

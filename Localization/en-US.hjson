@@ -39,6 +39,149 @@ Mods: {
 				DisplayName: Rathalos Bow (Level 6)
 				Tooltip: "{$Mods.MHMod.Items.RathalosBow.Tooltip}"
 			}
+
+			MightBerry: {
+				DisplayName: Might Berry
+				Tooltip:
+					'''
+					{0}% increased damage
+					'''
+			}
+
+			DemonDrug: {
+				DisplayName: Demon Drug
+				Tooltip:
+					'''
+					{0}% increased damage
+					'''
+			}
+
+			MegaDemonDrug: {
+				DisplayName: Mega Demon Drug
+				Tooltip:
+					'''
+					{0}% increased damage until you die
+					Replaces Demon Drug
+					'''
+			}
+
+			AdamantBerry: {
+				DisplayName: Adamant Berry
+				Tooltip:
+					'''
+					Increases defense by {0}
+					'''
+			}
+
+			ArmorJuice: {
+				DisplayName: Armor Juice
+				Tooltip:
+					'''
+					Increases defense by {0}
+					'''
+			}
+
+			MegaArmorskinPotion: {
+				DisplayName: Mega Armorskin Potion
+				Tooltip:
+					'''
+					Increases defense by {0} and reduces damage taken by {1}% until you die
+					Replaces Armor Juice
+					'''
+			}
+
+			FieldHorn: {
+				DisplayName: Field Horn
+				Tooltip:
+					'''
+					Calls more enemies to you, like a Water Candle
+					'''
+			}
+
+			HealthHorn: {
+				DisplayName: Health Horn
+				Tooltip:
+					'''
+					Heals you and nearby teammates for {0}% of maximum life
+					Needs {1} seconds of rest between uses
+					'''
+			}
+
+			AntidoteHorn: {
+				DisplayName: Antidote Horn
+				Tooltip:
+					'''
+					Cures you and nearby teammates of most debuffs
+					'''
+			}
+
+			DemonHorn: {
+				DisplayName: Demon Horn
+				Tooltip:
+					'''
+					{0}% increased damage for you and nearby teammates for {1} minutes
+					'''
+			}
+
+			ArmorHorn: {
+				DisplayName: Armor Horn
+				Tooltip:
+					'''
+					Increases defense by {0} for you and nearby teammates for {1} minutes
+					'''
+			}
+		}
+
+		Buffs: {
+			MightBerryBuff: {
+				DisplayName: Might Berry
+				Description: "{0}% increased damage"
+			}
+
+			DemonDrugBuff: {
+				DisplayName: Demon Drug
+				Description: "{0}% increased damage"
+			}
+
+			MegaDemonDrugBuff: {
+				DisplayName: Mega Demon Drug
+				Description: "{0}% increased damage until you die"
+			}
+
+			AdamantBerryBuff: {
+				DisplayName: Adamant Berry
+				Description: "Defense increased by {0}"
+			}
+
+			ArmorJuiceBuff: {
+				DisplayName: Armor Juice
+				Description: "Defense increased by {0}"
+			}
+
+			MegaArmorskinPotionBuff: {
+				DisplayName: Mega Armorskin
+				Description: "Defense increased by {0} and damage taken reduced by {1}% until you die"
+			}
+
+			FieldHornBuff: {
+				DisplayName: Field Horn
+				Description: "More enemies are coming for you"
+			}
+
+			DemonHornBuff: {
+				DisplayName: Demon Horn
+				Description: "{0}% increased damage"
+			}
+
+			ArmorHornBuff: {
+				DisplayName: Armor Horn
+				Description: "Defense increased by {0}"
+			}
+
+			HornFatigueBuff: {
+				DisplayName: Out of Breath
+				Description: "You can't blow the Health Horn yet"
+			}
 		}
 
 		NPCs.Rathalos.DisplayName: Rathalos
@@ -48,6 +191,7 @@ Mods: {
 			BowHeld.DisplayName: Bow
 			BowArrow.DisplayName: Arrow
 			DragonPiercer.DisplayName: Dragon Piercer
+			HornCall.DisplayName: Horn Call
 			RathalosFireball.DisplayName: Fireball
 			RathalosGroundFire.DisplayName: Burning Ground
 		}

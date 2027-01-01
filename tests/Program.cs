@@ -103,3 +103,13 @@ foreach (float distance in new[] { 100f, 400f, 900f })
 Check(WyvernBalance.ToppleAt(1000, 1) > WyvernBalance.ToppleAt(1000, 0) &&
     WyvernBalance.ToppleAt(1000, 99) <= 300, "topples get harder, up to a limit");
 System.Console.WriteLine("Wyvern smoke checks passed.");
+
+Check(SupportBalance.MightBerryDamage < SupportBalance.DemonDrugDamage &&
+    SupportBalance.DemonDrugDamage < SupportBalance.MegaDemonDrugDamage &&
+    SupportBalance.AdamantBerryDefense < SupportBalance.ArmorJuiceDefense &&
+    SupportBalance.ArmorJuiceDefense < SupportBalance.MegaArmorskinDefense, "each boost beats the one below it");
+Check(SupportBalance.HealAmount(10, 400) == 100 && SupportBalance.HealAmount(390, 400) == 10 &&
+    SupportBalance.HealAmount(400, 400) == 0, "the horn never heals past full life");
+Check(SupportBalance.SameTeam(0, false, 0, true) && !SupportBalance.SameTeam(0, true, 0, true) &&
+    SupportBalance.SameTeam(2, true, 2, true) && !SupportBalance.SameTeam(1, false, 2, false), "horn teams");
+System.Console.WriteLine("Support smoke checks passed.");
