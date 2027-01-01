@@ -18,6 +18,10 @@ EFFECTS = ROOT / "Content/Effects"
 FIRE = np.array([(58, 10, 12), (122, 20, 16), (196, 44, 14), (240, 106, 18), (255, 176, 48), (255, 232, 150),
                  (255, 252, 232)], np.uint8)
 
+# The longsword's arc is grey, so the game can tint it with the colour of the spirit gauge.
+STEEL = np.array([(70, 70, 76), (112, 112, 120), (156, 156, 164), (198, 198, 206), (232, 232, 238),
+                  (255, 255, 255)], np.uint8)
+
 
 def load(path):
     return np.array(Image.open(path).convert("RGBA"))[::2, ::2]
@@ -42,11 +46,11 @@ def noise(x, y, seed, wrap_x=None, wrap_y=None):
             + (at(ix, iy + 1) * (1 - fx) + at(ix + 1, iy + 1) * fx) * fy)
 
 
-def paint(heat):
-    """Heat 0..1 to fire colours. Zero and below is empty."""
+def paint(heat, ramp=FIRE):
+    """Heat 0..1 to fire colours, or another ramp. Zero and below is empty."""
     out = np.zeros(heat.shape + (4,), np.uint8)
-    level = np.clip((heat * len(FIRE)).astype(int), 0, len(FIRE) - 1)
-    out[..., :3] = FIRE[level]
+    level = np.clip((heat * len(ramp)).astype(int), 0, len(ramp) - 1)
+    out[..., :3] = ramp[level]
     out[..., 3] = 255
     out[heat <= 0] = 0
     return out
@@ -95,7 +99,7 @@ def sword_glow(name, lit, burning, licks, count=8, pad=8):
 
 # --- Slash arc: the blade edge is at angle 0 and the arc trails behind it, counter-clockwise. ---
 
-def slash(size=132, radius=62):
+def slash(name="FireSlash", size=132, radius=62, hollow=0.40, ramp=FIRE):
     y, x = np.mgrid[:size, :size] - (size - 1) / 2
     r = np.hypot(x, y) / radius
     behind = -np.degrees(np.arctan2(y, x)) % 360
@@ -104,7 +108,7 @@ def slash(size=132, radius=62):
         fade = max(0, f - 3) / 5
         age = behind / sweep
         # Thick at the blade, drawn out to a thin rim at the back.
-        inner = 0.40 + 0.56 * np.clip(age, 0, 1) ** 0.75
+        inner = hollow + (0.96 - hollow) * np.clip(age, 0, 1) ** 0.75
         depth = (r - inner) / np.maximum(1 - inner, 0.02)
         streak = noise(r * 17, behind / 26 + f * 0.7, 3) * 0.65 + noise(r * 34, behind / 12 + f, 4) * 0.35
         heat = 0.30 + 0.62 * depth - 0.42 * age + 0.75 * (streak - 0.5)
@@ -116,8 +120,8 @@ def slash(size=132, radius=62):
         # The blade has left, so its straight edge frays too.
         heat -= (fade > 0) * 1.5 * np.clip(1 - behind / (6 + 30 * tear * (0.4 + fade)), 0, 1)
         keep = (age < 1) & (r < 1) & (depth > 0) & (heat > 0.07)
-        frames.append(paint(np.where(keep, heat, 0)))
-    save(EFFECTS / "FireSlash.png", frames)
+        frames.append(paint(np.where(keep, heat, 0), ramp))
+    save(EFFECTS / f"{name}.png", frames)
 
 
 # --- Small effects, one column each. ---
@@ -277,7 +281,12 @@ if __name__ == "__main__":
                lambda r, g, b: (r > 215) & (g > 110) & (b < 140), 3)
     sword_glow("RathalosGreatSword_Lv6", lambda r, g, b: (r > 190) & (b < 200) & (r - b > 90) & ((g > 75) | (r > 205)),
                lambda r, g, b: (r > 225) & (g > 130) & (r - b > 20), 8)
+    sword_glow("RathalosLongSword", lambda r, g, b: (r > 170) & (g > 100) & (b < 190) & (r - b > 40),
+               lambda r, g, b: (r > 235), 3)
+    sword_glow("RathalosLongSword_Lv6", lambda r, g, b: (r > 110) & (r - g > 80),
+               lambda r, g, b: (r > 160) & (r - g > 80), 6)
     slash()
+    slash("SpiritSlash", hollow=0.66, ramp=STEEL)
     flame_lick()
     spark()
     ring()
