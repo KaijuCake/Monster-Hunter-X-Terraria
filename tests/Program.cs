@@ -88,9 +88,21 @@ Check(BowBalance.Tier(1, 0) == 1 && BowBalance.Tier(1, BowBalance.TicksPerTier) 
 Check(BowBalance.InSweetSpot(BowCoating.CloseRange, 1, 100f) && !BowBalance.InSweetSpot(BowCoating.Power, 1, 100f) &&
     BowBalance.InSweetSpot(BowCoating.Power, 1, 500f) && !BowBalance.InSweetSpot(BowCoating.None, 1, 500f),
     "coatings move the sweet spot");
+var pouch = new CoatingPouch();
 BowCoating coat = BowCoating.None;
-for (int i = 0; i < 4; i++) coat = BowBalance.Next(coat);
+for (int i = 0; i < Coatings.Count; i++) coat = pouch.Next(coat);
 Check(coat == BowCoating.None, "coatings cycle");
+int full = Coatings.Stats(BowCoating.Power).Charges, refill = Coatings.Stats(BowCoating.Power).RefillTicks;
+for (int i = 0; i < full; i++) pouch.Spend(BowCoating.Power);
+Check(!pouch.Has(BowCoating.Power) && pouch.Next(BowCoating.None) == BowCoating.CloseRange, "empty coatings are skipped");
+for (int i = 1; i < refill; i++) pouch.Tick();
+Check(!pouch.Has(BowCoating.Power), "a refill takes its time");
+pouch.Tick();
+Check(pouch.Left(BowCoating.Power) == 1, "shots come back one by one");
+for (int i = 0; i < refill * full * 2; i++) pouch.Tick();
+Check(pouch.Left(BowCoating.Power) == full, "refills stop when full");
+Check(Coatings.BuildupNeeded(true, 0) > Coatings.BuildupNeeded(false, 0) &&
+    Coatings.BuildupNeeded(false, 1) > Coatings.BuildupNeeded(false, 0), "ailments get harder to repeat");
 System.Console.WriteLine("Bow smoke checks passed.");
 
 foreach (float distance in new[] { 100f, 400f, 900f })

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using MHMod.Common.Players;
 using MHMod.Content.Projectiles;
@@ -5,12 +6,13 @@ using MHMod.Core;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.GameContent;
+using Terraria.Localization;
 using Terraria.ModLoader;
 using Terraria.UI;
 
 namespace MHMod.Common;
 
-/// <summary>Draws a crosshair at the cursor while a bow is held. It glows orange at the proper firing range.</summary>
+/// <summary>Draws a crosshair at the cursor while a bow is held. It glows orange when an enemy is at the proper range.</summary>
 public sealed class BowCrosshairSystem : ModSystem
 {
     public override void ModifyInterfaceLayers(List<GameInterfaceLayer> layers)
@@ -27,7 +29,10 @@ public sealed class BowCrosshairSystem : ModSystem
         if (!bow.HoldsBow || player.dead || player.mouseInterface || Main.playerInventory) return true;
 
         int tier = bow.CurrentTier;
-        bool inRange = BowBalance.InSweetSpot(bow.Coating, tier, FiringDistance(player));
+        bool piercing = bow.Held is { InPiercer: true };
+        bool forPiercer = bow.FiringDistance is { } reach && BowBalance.InPiercerRange(reach);
+        bool inRange = piercing ? forPiercer
+            : bow.FiringDistance is { } distance && BowBalance.InSweetSpot(bow.Coating, tier, distance);
         Color color = inRange ? new Color(255, 140, 20) : Color.White * 0.55f;
         Vector2 center = Main.MouseScreen;
 
@@ -59,28 +64,31 @@ public sealed class BowCrosshairSystem : ModSystem
             Bar(at, 7, 7, Color.Black * 0.6f);
             if (i < tier) Bar(at, 5, 5, BowHeld.CoatingColor(bow.Coating));
         }
+
+        // The bar on top lights up when Dragon Piercer would be in its own best range.
+        Bar(center + new Vector2(0f, -34f), 20, 6, Color.Black * 0.6f);
+        if (forPiercer) Bar(center + new Vector2(0f, -34f), 18, 4, new Color(255, 140, 20));
+
+        if (bow.ShowCoatings > 0) ListCoatings(bow, center);
+        else if (bow.Coating != BowCoating.None)
+            Utils.DrawBorderString(Main.spriteBatch, $"{bow.Pouch.Left(bow.Coating)}", center + new Vector2(0f, 42f),
+                BowHeld.CoatingColor(bow.Coating), 0.85f, 0.5f);
         return true;
     }
 
-    /// <summary>
-    /// Distance to the first enemy in the line of fire, or to the cursor when nothing is in the way.
-    /// </summary>
-    public static float FiringDistance(Player player)
+    /// <summary>Shows every coating and its remaining shots beside the cursor for a moment after a change.</summary>
+    private static void ListCoatings(BowPlayer bow, Vector2 center)
     {
-        Vector2 from = player.MountedCenter;
-        Vector2 aim = (Main.MouseWorld - from).SafeNormalize(Vector2.UnitX);
-        Vector2 end = from + aim * 1000f;
-        float nearest = float.MaxValue;
-        foreach (NPC npc in Main.ActiveNPCs)
+        float fade = Math.Min(bow.ShowCoatings / 30f, 1f);
+        for (int i = 0; i < Coatings.Count; i++)
         {
-            if (npc.friendly || npc.dontTakeDamage) continue;
-            float distance = BowArrow.DistanceTo(from, npc.Hitbox);
-            float point = 0f;
-            if (distance < nearest &&
-                Collision.CheckAABBvLineCollision(npc.position, npc.Size, from, end, 10f, ref point) &&
-                Collision.CanHitLine(from, 1, 1, npc.Center, 1, 1))
-                nearest = distance;
+            var coating = (BowCoating)i;
+            bool loaded = coating == bow.Coating;
+            string name = Language.GetTextValue($"Mods.MHMod.Bow.Coating.{coating}");
+            string text = coating == BowCoating.None ? name : $"{name}  {bow.Pouch.Left(coating)}/{Coatings.Stats(coating).Charges}";
+            Color color = BowHeld.CoatingColor(coating) * (loaded ? 1f : bow.Pouch.Has(coating) ? 0.6f : 0.25f);
+            Utils.DrawBorderString(Main.spriteBatch, text, center + new Vector2(loaded ? 46f : 40f, (i - Coatings.Count / 2) * 19f - 10f),
+                color * fade, loaded ? 0.95f : 0.8f);
         }
-        return nearest < float.MaxValue ? nearest : Vector2.Distance(from, Main.MouseWorld);
     }
 }
