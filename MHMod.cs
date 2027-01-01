@@ -5,9 +5,13 @@ namespace MHMod;
 public sealed class MHMod : Mod
 {
     public static ModKeybind Special { get; private set; } = null!;
+    public static ModKeybind Dodge { get; private set; } = null!;
 
-    public override void Load() =>
+    public override void Load()
+    {
         Special = KeybindLoader.RegisterKeybind(this, "Special", "Mouse4");
+        Dodge = KeybindLoader.RegisterKeybind(this, "Dodge", "F");
+    }
 
-    public override void Unload() => Special = null!;
+    public override void Unload() => Special = Dodge = null!;
 }

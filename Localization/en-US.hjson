@@ -1,6 +1,7 @@
 Mods: {
 	MHMod: {
 		Keybinds.Special.DisplayName: Weapon Special
+		Keybinds.Dodge.DisplayName: Weapon Dodge
 
 		Items: {
 			RathalosGreatSword: {
@@ -19,12 +20,34 @@ Mods: {
 				DisplayName: Rathalos Greatsword (Level 6)
 				Tooltip: "{$Mods.MHMod.Items.RathalosGreatSword.Tooltip}"
 			}
+
+			RathalosBow: {
+				DisplayName: Rathalos Bow
+				Tooltip:
+					'''
+					Hold left click to charge, release to fire
+					Shots in a row raise the arrow tier, up to three arrows
+					Double tap left or right to sidestep. After a shot, this also raises or holds the tier
+					Right click to change the coating
+					Deals more damage while the crosshair glows orange
+					Press Weapon Special for Dragon Piercer
+					Needs no arrows
+					'''
+			}
+
+			RathalosBow_Lv6: {
+				DisplayName: Rathalos Bow (Level 6)
+				Tooltip: "{$Mods.MHMod.Items.RathalosBow.Tooltip}"
+			}
 		}
 
 		NPCs.Rathalos.DisplayName: Rathalos
 
 		Projectiles: {
 			GreatSwordHeld.DisplayName: Greatsword
+			BowHeld.DisplayName: Bow
+			BowArrow.DisplayName: Arrow
+			DragonPiercer.DisplayName: Dragon Piercer
 			RathalosFireball.DisplayName: Fireball
 			RathalosGroundFire.DisplayName: Burning Ground
 		}
@@ -33,6 +56,17 @@ Mods: {
 			HeavyReady: Heavy Slash ready!
 			TrueReady: True Slash ready!
 			Parry: Parry!
+		}
+
+		Bow: {
+			PerfectDodge: Perfect dodge!
+
+			Coating: {
+				None: No coating
+				Power: Power Coating
+				CloseRange: Close-range Coating
+				Pierce: Pierce Coating
+			}
 		}
 	}
 }

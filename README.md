@@ -1,6 +1,6 @@
 # Monster Hunter X Terraria
 
-A tModLoader foundation for ranked hunts. It has one playable weapon so far, the Rathalos greatsword in two looks, and a Weapon Special binding (Mouse4). The low rank Rathalos fight is playable with a single-pose sprite.
+A tModLoader foundation for ranked hunts. It has two playable weapons so far, the Rathalos greatsword and bow in two looks each, with Weapon Special (Mouse4) and Weapon Dodge (F) bindings. The low rank Rathalos fight is playable with a single-pose sprite.
 
 ## Develop locally
 
@@ -32,6 +32,28 @@ In a single player world, type `/greatsword` in chat to get both swords and a ta
 | Hold and release Weapon Special | Charged upswing. At full charge, an attack that hits you within 5 frames of release is parried and answered with a stronger swing. |
 
 Damage and timing are placeholders in `Core/GreatSwordCombo.cs`. A new greatsword only needs an item class based on `GreatSwordItem`.
+
+## Try the bow
+
+In a single player world, type `/bow` in chat to get both bows and a target dummy. The bow needs no arrows.
+
+| Input | Move |
+| --- | --- |
+| Hold and release left click | Fires one, two or three arrows by tier. Holding raises the tier, 1.8 seconds from the first to the third. Each shot in a row also starts one tier higher, and the shot after the third tier starts over. |
+| Double tap left or right, or Weapon Dodge | Sidestep that keeps the charge. After a shot it raises the next one a tier, and after a third tier shot it holds the tier. Slipping through an attack early in the step avoids it and goes straight to the third tier. A dash accessory replaces the double tap and counts too. |
+| Right click | Changes the coating: none, Power, Close-range, Pierce. |
+| Weapon Special | Dragon Piercer, a slow shot that hits again and again along its path. Quicker straight after a shot. A sidestep cancels it before it fires. |
+
+The crosshair glows orange at the proper range, measured to the first enemy in the line of fire, or to the cursor if there is none. Pips under it show the tier, in the color of the coating.
+
+| Coating | Damage | Best range in tiles, at the first tier |
+| --- | --- | --- |
+| None | 1x | 10 to 28 |
+| Power | 1.35x | 12 to 36 |
+| Close-range | 1.4x | 2 to 14 |
+| Pierce | 0.5x for each of up to 4 hits | 16 to 34 |
+
+Arrows deal 1.2x in that range and 0.7x outside it, and each tier adds 2 tiles to the far end. Coatings do not run out yet. Damage and timing are placeholders in `Core/BowCombo.cs`. A new bow only needs an item class based on `BowItem`.
 
 ## Try the Rathalos fight
 
