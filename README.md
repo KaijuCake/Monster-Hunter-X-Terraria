@@ -60,6 +60,19 @@ The crosshair glows orange when the first enemy in the line of fire is at the pr
 
 Arrows deal 1.2x in range and 0.7x outside it, and each tier adds 2 tiles to the far end. Firing a coating starts its refill wait over, so it only refills while you use something else. The last five build up with each arrow, half as fast out of range, and take longer on bosses and each time they repeat. Worms and other creatures made of parts cannot be paralyzed, put to sleep or exhausted. Coating numbers are placeholders in `Core/Coatings.cs`. Damage and timing are placeholders in `Core/BowCombo.cs`. A new bow only needs an item class based on `BowItem`.
 
+## Try the bowguns
+
+In a single player world, type `/bowgun` in chat to get both looks of each gun and a target dummy. They need no ammo items. The heavy bowgun is a stand-in with a plain sprite, not a monster's weapon.
+
+| Input | Light bowgun | Heavy bowgun |
+| --- | --- | --- |
+| Left click | Bursts of three. Reloads in 0.8 seconds when empty. | Single hard shots. Reloads in 1.7 seconds when empty. |
+| Right click | Normal, Flaming, Poison, Sticky | Normal, Pierce, Spread, Cluster |
+| Weapon Special | Wyvernblast Counter: drops a charge and hops back. A hit in the first quarter second is avoided and sets it off at the attacker for double damage. Otherwise it goes off when shot (1.5x) or touched. 10 seconds to recharge, 4 after a counter. | Sniper shot: hold for a second to aim, release for one huge round that goes through every enemy in line. Letting go early costs nothing. 30 seconds to recharge. |
+| Only this gun | Full movement speed. Double tap left or right, or Weapon Dodge, sidesteps and reloads at once. | Slow on foot. Landing shots in a row adds up to 32% damage. A shield halves damage from the front while not firing or reloading. |
+
+Special ammo is limited and slowly comes back, and an empty special ammo falls back to Normal. Under the crosshair are the loaded rounds, the Special's recharge, the heavy gun's damage bonus and the spare special ammo. Damage and timing are placeholders in `Core/Bowguns.cs`. A new bowgun only needs an item class based on `BowgunItem`. The item sprites come from `python tools/bowgun_sprites.py`.
+
 ## Try the Rathalos fight
 
 In a single player world, type `/rathalos` in chat to start the fight, and again to end it.
