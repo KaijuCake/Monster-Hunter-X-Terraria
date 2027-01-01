@@ -67,6 +67,32 @@ for (int i = 0; i < 3; i++)
 }
 System.Console.WriteLine("Greatsword smoke checks passed.");
 
+var bow = new BowCombo();
+Check(bow.StartTier == 1 && !bow.Dodge() && bow.StartTier == 1, "a dodge needs a shot first");
+bow.Shoot(1);
+Check(bow.StartTier == 2, "a shot raises the next one");
+bow.Shoot(2);
+bow.Shoot(3);
+Check(bow.StartTier == 1, "the shot after the top tier starts over");
+Check(bow.Dodge() && bow.StartTier == 3, "a dodge holds the top tier");
+bow.Shoot(1);
+Check(bow.Dodge() && bow.Dodge() && bow.StartTier == 2, "a dodge raises one tier, once");
+for (int i = 1; i < BowCombo.WindowTicks; i++) bow.TickIdle();
+Check(bow.StartTier == 2, "the tier waits");
+bow.TickIdle();
+Check(bow.StartTier == 1 && !bow.InChain, "the tier runs out");
+bow.PerfectDodge();
+Check(bow.StartTier == 3, "a perfect dodge goes to the top");
+Check(BowBalance.Tier(1, 0) == 1 && BowBalance.Tier(1, BowBalance.TicksPerTier) == 2 &&
+    BowBalance.Tier(2, BowBalance.TicksPerTier) == 3 && BowBalance.Tier(3, 9999) == 3, "charge raises the tier");
+Check(BowBalance.InSweetSpot(BowCoating.CloseRange, 1, 100f) && !BowBalance.InSweetSpot(BowCoating.Power, 1, 100f) &&
+    BowBalance.InSweetSpot(BowCoating.Power, 1, 500f) && !BowBalance.InSweetSpot(BowCoating.None, 1, 500f),
+    "coatings move the sweet spot");
+BowCoating coat = BowCoating.None;
+for (int i = 0; i < 4; i++) coat = BowBalance.Next(coat);
+Check(coat == BowCoating.None, "coatings cycle");
+System.Console.WriteLine("Bow smoke checks passed.");
+
 foreach (float distance in new[] { 100f, 400f, 900f })
     for (int roll = 0; roll < 12; roll++)
     {
