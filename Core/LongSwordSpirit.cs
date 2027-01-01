@@ -7,7 +7,7 @@ public enum LongSwordMove : byte
 {
     Overhead, Stab, Rising, Crescent,
     FaintSpirit, Spirit1, Spirit2, Spirit3A, Spirit3B, Spirit3C, Roundslash,
-    IaiFirst, IaiSecond,
+    IaiFirst, IaiSecond, Riposte,
 
     Sheathed, Parry, IaiReady, IaiDash, HelmThrust, HelmVault, HelmFall, Aftercut, Rest
 }
@@ -151,6 +151,8 @@ public static class LongSwordBalance
 
         new(140f, -60f, 1, 6, 0, 0.9f, 6f),     // IaiFirst
         new(-60f, 75f, 3, 7, 9, 1.1f, 6f),      // IaiSecond
+
+        new(-115f, 80f, 3, 8, 3, 1.1f, 0f),     // Riposte, the answer to a parried blow
     };
 
     public static bool IsCut(LongSwordMove move) => (int)move < Cuts.Length;
@@ -173,7 +175,9 @@ public static class LongSwordBalance
 
     /// <summary>How long the sword stays at the hip. Holding right click keeps it there.</summary>
     public const int SheatheTicks = 100;
-    public const int SheatheIn = 9;
+    public const int SheatheIn = 15;
+    /// <summary>A parry may break off the sheathing this early.</summary>
+    public const int SheatheParry = 5;
 
     /// <summary>The plain parry is the safe one. The Iai Spirit Slash asks for half the timing and bets a gauge level.</summary>
     public const int ParryTicks = 14;

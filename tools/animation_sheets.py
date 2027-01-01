@@ -99,7 +99,7 @@ def sword_glow(name, lit, burning, licks, count=8, pad=8):
 
 # --- Slash arc: the blade edge is at angle 0 and the arc trails behind it, counter-clockwise. ---
 
-def slash(name="FireSlash", size=132, radius=62, hollow=0.40, ramp=FIRE):
+def slash(size=132, radius=62):
     y, x = np.mgrid[:size, :size] - (size - 1) / 2
     r = np.hypot(x, y) / radius
     behind = -np.degrees(np.arctan2(y, x)) % 360
@@ -108,7 +108,7 @@ def slash(name="FireSlash", size=132, radius=62, hollow=0.40, ramp=FIRE):
         fade = max(0, f - 3) / 5
         age = behind / sweep
         # Thick at the blade, drawn out to a thin rim at the back.
-        inner = hollow + (0.96 - hollow) * np.clip(age, 0, 1) ** 0.75
+        inner = 0.40 + 0.56 * np.clip(age, 0, 1) ** 0.75
         depth = (r - inner) / np.maximum(1 - inner, 0.02)
         streak = noise(r * 17, behind / 26 + f * 0.7, 3) * 0.65 + noise(r * 34, behind / 12 + f, 4) * 0.35
         heat = 0.30 + 0.62 * depth - 0.42 * age + 0.75 * (streak - 0.5)
@@ -120,8 +120,71 @@ def slash(name="FireSlash", size=132, radius=62, hollow=0.40, ramp=FIRE):
         # The blade has left, so its straight edge frays too.
         heat -= (fade > 0) * 1.5 * np.clip(1 - behind / (6 + 30 * tear * (0.4 + fade)), 0, 1)
         keep = (age < 1) & (r < 1) & (depth > 0) & (heat > 0.07)
-        frames.append(paint(np.where(keep, heat, 0), ramp))
-    save(EFFECTS / f"{name}.png", frames)
+        frames.append(paint(np.where(keep, heat, 0)))
+    save(EFFECTS / "FireSlash.png", frames)
+
+
+# --- Longsword: three ribbons that start together at the blade and peel apart, then break into drifting scales. ---
+
+def spirit_slash(size=132, radius=62, grow=4, fade=8):
+    y, x = np.mgrid[:size, :size] - (size - 1) / 2
+    r = np.hypot(x, y) / radius
+    behind = -np.degrees(np.arctan2(y, x)) % 360
+    frames = []
+    for f in range(grow + fade):
+        sweep = [45, 90, 135, 190][min(f, grow - 1)]
+        life = max(0, f - grow + 1) / (fade + 1)
+        age = np.clip(behind / sweep, 0, 1)
+        heat = np.zeros((size, size))
+        # Outermost first. Each ribbon is thinner, dimmer and shorter than the one outside it.
+        for rim, drop, wide, bright, reach in [(0.985, 0.02, 0.17, 1.0, 1.0), (0.80, 0.14, 0.085, 0.72, 0.78), (0.67, 0.22, 0.05, 0.55, 0.55)]:
+            a = np.clip(behind / (sweep * reach), 0, 1)
+            middle = rim - drop * a ** 1.4 - 0.05 * life
+            half = wide * (1 - a) ** 0.8 * (1 - 0.6 * life)
+            edge = (r - middle + half) / np.maximum(half, 0.006)  # 0 on the inside, 1 on the outer edge
+            ribbon = np.where((edge > 0) & (edge < 1.15) & (a < 1), bright * (0.35 + 0.65 * edge) * (1 - 0.45 * a), 0)
+            heat = np.maximum(heat, ribbon)
+        # Breaking up: slanted cells fall out of the ribbons one by one, oldest part first.
+        cell = np.random.default_rng(31).random((64, 64))
+        ring = ((r * 15) + behind / 11).astype(int) % 64
+        slot = (behind / 7 - r * 6).astype(int) % 64
+        gone = cell[ring, slot] < life * (0.75 + 0.9 * age)
+        heat = np.where(gone, 0, heat * (1 - 0.35 * life))
+        frames.append(paint(np.where((r < 1) & (heat > 0.1), heat, 0), STEEL))
+    save(EFFECTS / "SpiritSlash.png", frames)
+
+
+def spirit_thrust(count=6, w=84, h=17):
+    """Points right, from the chest at the left end."""
+    y, x = np.mgrid[:h, :w]
+    along, off = x / (w - 1), np.abs(y - (h - 1) / 2)
+    frames = []
+    for f in range(count):
+        life = f / count
+        # Widest near the tip, like a leaf, and the tail lets go first.
+        half = (h / 2) * np.clip(1 - along, 0, 1) ** 0.5 * np.clip(along - life * 0.75, 0, 1) ** 1.3 * 1.9 * (1 - 0.5 * life)
+        heat = np.where(off < half, 1.05 - 0.6 * off / np.maximum(half, 0.1) - 0.4 * life, 0)
+        frames.append(paint(heat, STEEL))
+    save(EFFECTS / "SpiritThrust.png", frames)
+
+
+def sheath(w=52, h=8):
+    """A plain lacquered sheath with its mouth at the left."""
+    art = np.zeros((h, w, 4), np.uint8)
+    for cx in range(w):
+        top = int(round(cx * cx / 1500))  # a slight curve
+        rows = range(top, min(h, top + 7 - (cx > 44) - (cx > 49)))
+        for cy in rows:
+            k = cy - top
+            colour = (44, 30, 38) if k < 2 else (30, 20, 28) if k < 4 else (20, 13, 20)
+            if cx < 3 or cx > 47:
+                colour = (196, 140, 84) if k < 3 else (132, 84, 52)
+            elif 11 <= cx < 16:
+                colour = (150, 42, 40) if (cx + k) % 2 else (104, 26, 30)
+            if k == 0 or k == len(rows) - 1 or cx in (0, w - 1):
+                colour = (12, 8, 12)
+            art[cy, cx] = (*colour, 255)
+    save(EFFECTS / "LongSwordSheath.png", [art])
 
 
 # --- Small effects, one column each. ---
@@ -286,7 +349,9 @@ if __name__ == "__main__":
     sword_glow("RathalosLongSword_Lv6", lambda r, g, b: (r > 110) & (r - g > 80),
                lambda r, g, b: (r > 160) & (r - g > 80), 6)
     slash()
-    slash("SpiritSlash", hollow=0.66, ramp=STEEL)
+    spirit_slash()
+    spirit_thrust()
+    sheath()
     flame_lick()
     spark()
     ring()

@@ -23,8 +23,14 @@ namespace MHMod.Content.Projectiles;
 /// </summary>
 public sealed class LongSwordHeld : ModProjectile
 {
-    private const float HipPose = 150f;
-    private const float GuardPose = -65f;
+    private const float HipPose = 160f;
+    private const float GuardPose = -72f;
+    private const float LoweredPose = 55f;
+    /// <summary>From the hand to the mouth of the sheath when the sword is home, and how far the hand pulls it out.</summary>
+    private const float GuardLength = 24f;
+    private const float DrawLength = 36f;
+    private const int SheatheTurn = 7;
+    private const int ThrustFrames = 6;
     private const float RaisedPose = -165f;
     private const int ThrustTicks = 13;
     private const int ThrustRest = 16;
@@ -34,9 +40,9 @@ public sealed class LongSwordHeld : ModProjectile
     private const int TrailLength = 8;
     private const float ArmLength = 10f;
     private const float SlashRadius = 124f;
-    private const int SlashFrames = 8;
-    private const int SlashFadeFrames = 4;
-    private const int SlashFadeTicks = 4;
+    private const int SlashFrames = 12;
+    private const int SlashFadeFrames = 8;
+    private const int SlashFadeTicks = 2;
 
     private LongSwordMove Current { get => (LongSwordMove)(int)Projectile.ai[0]; set => Projectile.ai[0] = (float)value; }
     private ref float Timer => ref Projectile.ai[1];
@@ -52,6 +58,13 @@ public sealed class LongSwordHeld : ModProjectile
     private bool helmCuts;
     private int restTicks;
     private bool started;
+    private float lean;
+    private float sheathed;
+    private Vector2 sheathMouth;
+    private float sheathAngle;
+    private int thrustAge = ThrustFrames * 3;
+    private float thrustAngle;
+    private Vector2 thrustFrom;
     private int hitStop;
     private float previousAngle;
     private float slashAngle;
@@ -147,6 +160,7 @@ public sealed class LongSwordHeld : ModProjectile
         };
         Hold(player);
         TrackSlash();
+        TrackThrust();
         Effects();
     }
 
@@ -172,7 +186,7 @@ public sealed class LongSwordHeld : ModProjectile
             LongSwordMove.Rest or LongSwordMove.Aftercut or LongSwordMove.HelmVault or LongSwordMove.HelmFall;
         if (Local && !follow) aim = CursorAngle();
         // The stances and the jump hold the sword level, wherever the cursor is.
-        if (next is LongSwordMove.Sheathed or LongSwordMove.Parry or LongSwordMove.HelmVault)
+        if (next is LongSwordMove.Sheathed or LongSwordMove.Parry or LongSwordMove.IaiReady or LongSwordMove.HelmVault)
             aim = Direction > 0 ? 0f : MathHelper.Pi;
 
         // The same blade angle, seen from the new aim.
@@ -207,7 +221,7 @@ public sealed class LongSwordHeld : ModProjectile
         switch (move)
         {
             case LongSwordMove.Sheathed:
-                SoundEngine.PlaySound(SoundID.Item149 with { Pitch = 0.5f, Volume = 0.7f }, Owner.Center);
+                SoundEngine.PlaySound(SoundID.Item1 with { Pitch = 0.7f, Volume = 0.4f }, Owner.Center);
                 break;
             case LongSwordMove.Parry:
                 SoundEngine.PlaySound(SoundID.DD2_MonkStaffSwing with { Pitch = 0.6f, Volume = 0.6f }, Owner.Center);
@@ -243,22 +257,33 @@ public sealed class LongSwordHeld : ModProjectile
         switch (Current)
         {
             case LongSwordMove.Sheathed:
-                offset = Turn(poseFrom, HipPose, Timer / LongSwordBalance.SheatheIn);
-                if (!Local || Timer < 4f) break;
+                offset = Turn(poseFrom, HipPose, Timer / SheatheTurn);
+                // The blade slides home, and the guard clicks against the sheath.
+                sheathed = Ease((Timer - SheatheTurn) / (LongSwordBalance.SheatheIn - SheatheTurn));
+                if (Timer == LongSwordBalance.SheatheIn)
+                {
+                    SoundEngine.PlaySound(SoundID.Item149 with { Pitch = 0.5f, Volume = 0.8f }, Owner.Center);
+                    Glitter(sheathMouth, Vector2.Zero, 1.4f);
+                }
+                if (!Local || Timer < LongSwordBalance.SheatheParry) break;
                 float side = Main.MouseWorld.X >= Owner.Center.X ? 0f : MathHelper.Pi;
                 if (side != aim)
                 {
                     aim = side;
                     Projectile.netUpdate = true;
                 }
-                if (State.TakeSpecial()) Enter(LongSwordMove.IaiReady);
-                else if (State.CanParry && State.TakeRightClick()) Enter(LongSwordMove.Parry);
+                if (State.CanParry && State.TakeRightClick()) Enter(LongSwordMove.Parry);
+                else if (Timer < LongSwordBalance.SheatheIn) break;
+                else if (State.TakeSpecial()) Enter(LongSwordMove.IaiReady);
                 else if (State.TakeLeftClick()) Enter(LongSwordMove.IaiFirst);
                 else if (Timer >= LongSwordBalance.SheatheTicks && !Owner.controlUseTile) Projectile.Kill();
                 break;
 
             case LongSwordMove.Parry:
-                offset = Turn(poseFrom, GuardPose, Timer / 4f);
+                // Out of the sheath through the front, a still guard, then a slow lowering if nothing came.
+                offset = Timer <= LongSwordBalance.ParryTicks ? MathHelper.Lerp(poseFrom, GuardPose, Ease(Timer / 4f))
+                    : Turn(GuardPose, LoweredPose, (Timer - LongSwordBalance.ParryTicks) /
+                        (LongSwordBalance.ParryRest - LongSwordBalance.ParryTicks));
                 if (Local && Timer >= LongSwordBalance.ParryRest)
                 {
                     State.StartParryCooldown();
@@ -267,12 +292,13 @@ public sealed class LongSwordHeld : ModProjectile
                 break;
 
             case LongSwordMove.IaiReady:
-                offset = HipPose + MathF.Sin(Timer * 2f) * 1.5f;
+                offset = HipPose;
+                sheathed = 1f - 0.25f * Ease(Timer / LongSwordBalance.IaiReadyTicks);
                 if (Local && Timer >= LongSwordBalance.IaiReadyTicks) Enter(LongSwordMove.IaiDash);
                 break;
 
             case LongSwordMove.IaiDash:
-                offset = MathHelper.Lerp(HipPose, -40f, Ease(Timer / 6f));
+                offset = MathHelper.Lerp(poseFrom < -40f ? poseFrom + 360f : poseFrom, -40f, Ease(Timer / 6f));
                 if (!Local || Timer < LongSwordBalance.IaiDashTicks) break;
                 // The level is the stake: only a parry keeps it. The damage still uses the level that was bet.
                 spentLevel = State.Gauge.Level;
@@ -297,8 +323,8 @@ public sealed class LongSwordHeld : ModProjectile
                 break;
 
             case LongSwordMove.HelmFall:
-                // Once round on the way down, then the blade stays pointed ahead and below.
-                offset = MathHelper.Lerp(RaisedPose, 50f, Ease(Timer / 9f));
+                // The blade comes down with the body and stays pointed at whatever is below.
+                offset = MathHelper.Lerp(RaisedPose, 72f, Ease(Timer / 9f));
                 if (!Local || Timer < FallTicks && (Timer < 3f || Owner.velocity.Y * Owner.gravDir > 0.5f)) break;
                 helmCuts = true;
                 if (Timer < FallTicks) Landed();
@@ -321,6 +347,12 @@ public sealed class LongSwordHeld : ModProjectile
 
     private void AdvanceCut(float speed)
     {
+        // The answer to a parry gives way at once to the Roundslash it has readied.
+        if (Local && Current == LongSwordMove.Riposte && State.TakeSpecial())
+        {
+            Enter(State.SpecialMove());
+            return;
+        }
         LongSwordCut cut = Cut;
         if (Timer < cut.WindUp)
         {
@@ -391,14 +423,27 @@ public sealed class LongSwordHeld : ModProjectile
         player.heldProj = Projectile.whoAmI;
 
         float arm = Projectile.rotation - MathHelper.PiOver2;
-        bool hip = Current is LongSwordMove.Sheathed or LongSwordMove.IaiReady;
-        if (hip)
+        // The sheath hangs at the belt, always level, whichever way a cut goes.
+        sheathAngle = (Direction > 0 ? 0f : MathHelper.Pi) + Direction * MathHelper.ToRadians(HipPose);
+        sheathMouth = player.MountedCenter + new Vector2(Direction * 4f, 8f * player.gravDir);
+        if (Current is LongSwordMove.Sheathed or LongSwordMove.IaiReady && !(Current == LongSwordMove.Sheathed && Timer < 2f))
         {
-            // Both hands rest on the grip in front of the belt.
-            float low = -0.5f * Direction;
-            player.SetCompositeArmFront(true, Player.CompositeArmStretchAmount.Quarter, low);
-            player.SetCompositeArmBack(true, Player.CompositeArmStretchAmount.Quarter, low);
-            Projectile.Center = player.GetFrontHandPosition(Player.CompositeArmStretchAmount.Quarter, low);
+            // The sword follows the hand, and the hand follows the line of the sheath.
+            Vector2 grip = sheathMouth - Projectile.rotation.ToRotationVector2() *
+                (GuardLength + DrawLength * (1f - sheathed));
+            float reach = (grip - (player.MountedCenter + new Vector2(-4f * Direction, -2f))).ToRotation() - MathHelper.PiOver2;
+            player.SetCompositeArmFront(true, sheathed < 0.5f ? Player.CompositeArmStretchAmount.Full
+                : Player.CompositeArmStretchAmount.ThreeQuarters, reach);
+            player.SetCompositeArmBack(true, Player.CompositeArmStretchAmount.Quarter, -0.3f * Direction);
+            Projectile.Center = grip;
+        }
+        else if (Current == LongSwordMove.Parry)
+        {
+            // Both hands in front of the chest, with the blade upright between the body and the blow.
+            float guard = aim + Direction * 0.3f - MathHelper.PiOver2;
+            player.SetCompositeArmFront(true, Player.CompositeArmStretchAmount.ThreeQuarters, guard);
+            player.SetCompositeArmBack(true, Player.CompositeArmStretchAmount.ThreeQuarters, guard);
+            Projectile.Center = player.GetFrontHandPosition(Player.CompositeArmStretchAmount.ThreeQuarters, guard);
         }
         else
         {
@@ -407,9 +452,40 @@ public sealed class LongSwordHeld : ModProjectile
             Projectile.Center = player.GetFrontHandPosition(Player.CompositeArmStretchAmount.Full, arm);
             Projectile.Center += Projectile.rotation.ToRotationVector2() * Poke();
         }
+        Lean(player);
 
         for (int i = TrailLength - 1; i > 0; i--) trail[i] = trail[i - 1];
         trail[0] = Projectile.rotation;
+    }
+
+    /// <summary>Crouches into the sheathed stance and leans away from a blow while parrying.</summary>
+    private void Lean(Player player)
+    {
+        float target = player.mount.Active ? 0f : Current switch
+        {
+            LongSwordMove.Sheathed => 0.16f,
+            LongSwordMove.IaiReady => 0.26f,
+            LongSwordMove.IaiDash => 0.35f,
+            LongSwordMove.Parry when Timer <= LongSwordBalance.ParryTicks => -0.2f,
+            LongSwordMove.Riposte => 0.12f,
+            _ => 0f
+        };
+        if (lean == 0f && target == 0f) return;
+        lean = MathHelper.Lerp(lean, target, 0.3f);
+        if (target == 0f && Math.Abs(lean) < 0.01f) lean = 0f;
+        float turn = lean * Direction * player.gravDir;
+        player.fullRotation = turn;
+        player.fullRotationOrigin = new Vector2(player.width / 2f, player.gravDir > 0f ? player.height : 0f);
+        Vector2 feet = player.position + player.fullRotationOrigin;
+        Projectile.Center = Projectile.Center.RotatedBy(turn, feet);
+        Projectile.rotation += turn;
+        sheathMouth = sheathMouth.RotatedBy(turn, feet);
+        sheathAngle += turn;
+    }
+
+    public override void OnKill(int timeLeft)
+    {
+        if (lean != 0f) Owner.fullRotation = 0f;
     }
 
     /// <summary>How far a stab pushes the sword out of the hand's usual place.</summary>
@@ -444,15 +520,16 @@ public sealed class LongSwordHeld : ModProjectile
                 player.velocity = aim.ToRotationVector2() * MathHelper.Lerp(15f, 4f, Timer / ThrustTicks);
                 break;
             case LongSwordMove.HelmVault:
-                player.velocity = new Vector2(Steer(5f), -player.gravDir * MathHelper.Lerp(15f, 1f, Ease(Timer / VaultTicks)));
+                // Steers over the target on the way up and comes to rest above it.
+                player.velocity = new Vector2(Steer(7f) * (1f - Ease(Timer / VaultTicks)), -player.gravDir * MathHelper.Lerp(15f, 1f, Ease(Timer / VaultTicks)));
                 break;
             case LongSwordMove.HelmFall:
-                player.velocity = new Vector2(Steer(8f), player.gravDir * Math.Min(8f + Timer * 1.2f, 20f));
+                player.velocity = new Vector2(0f, player.gravDir * Math.Min(8f + Timer * 1.2f, 20f));
                 break;
         }
 
         // Only the owner knows the cursor; the others get the velocity from the synced player.
-        float Steer(float most) => Local ? MathHelper.Clamp(toCursor.X * 0.1f, -most, most) : player.velocity.X;
+        float Steer(float most) => Local ? MathHelper.Clamp(toCursor.X * 0.15f, -most, most) : player.velocity.X;
     }
 
     /// <summary>Called on the owner's client when a blow is about to land.</summary>
@@ -467,9 +544,9 @@ public sealed class LongSwordHeld : ModProjectile
             State.Gauge.Fill(LongSwordBalance.ParryMeter);
             State.Combo.ReadyRoundslash();
             Popup("Parry", Color.Gold);
-            // Free to act at once, with a short freeze to let the block land.
-            Rest(2);
-            hitStop = 6;
+            // A short freeze to let the block land, then the blade swings straight into an answer.
+            Enter(LongSwordMove.Riposte);
+            hitStop = 7;
         }
         else
         {
@@ -618,6 +695,18 @@ public sealed class LongSwordHeld : ModProjectile
         slashScale = (Reach + ArmLength) / SlashRadius;
     }
 
+    /// <summary>A stab leaves a lance of light instead of an arc.</summary>
+    private void TrackThrust()
+    {
+        if (Dangerous && (Current is LongSwordMove.Stab or LongSwordMove.HelmThrust))
+        {
+            thrustAge = 0;
+            thrustAngle = aim;
+            thrustFrom = Owner.MountedCenter;
+        }
+        else if (hitStop == 0) thrustAge++;
+    }
+
     private static void Flame(Vector2 at, Vector2 velocity, float scale) =>
         Dust.NewDustPerfect(at, ModContent.DustType<FlameLick>(), velocity, Scale: scale * Main.rand.NextFloat(0.7f, 1.2f));
 
@@ -699,8 +788,8 @@ public sealed class LongSwordHeld : ModProjectile
         }
         else if (Current == LongSwordMove.IaiReady)
         {
-            // A glint runs along the blade while the parry is open.
-            Glitter(PointOnBlade(Timer / LongSwordBalance.IaiReadyTicks), Vector2.Zero, 1.3f);
+            // Light spills from the loosened sheath.
+            Glitter(sheathMouth, Main.rand.NextVector2Circular(1.5f, 1.5f), 1.1f);
         }
     }
 
@@ -758,6 +847,7 @@ public sealed class LongSwordHeld : ModProjectile
             Main.EntitySpriteDraw(texture, at, null, color, angle + spriteAngle, origin, Projectile.scale, flip);
 
         DrawSlash(weapon);
+        DrawThrust();
 
         // Zero alpha makes these layers glow.
         Color streak = parried ? Color.Gold : LevelColor(level);
@@ -780,6 +870,7 @@ public sealed class LongSwordHeld : ModProjectile
             Main.EntitySpriteDraw(heat, position, frame, strength, Projectile.rotation + spriteAngle,
                 origin + new Vector2(SwordItem.GlowPadding), Projectile.scale, flip);
         }
+        DrawSheath(lightColor);
         return false;
     }
 
@@ -797,7 +888,32 @@ public sealed class LongSwordHeld : ModProjectile
             color, slashAngle, frame.Size() / 2f, slashScale * scale, flip);
 
         Color tint = parried ? Color.Gold : LevelColor(level);
+        // Spirit cuts are followed by a smaller, warmer echo of themselves.
+        if (LongSwordBalance.IsSpirit(Current) && Current != LongSwordMove.FaintSpirit)
+            Draw(new Color(255, 120, 40, 0) * 0.55f, 0.8f);
         Draw((tint with { A = 110 }) * 0.9f, 1f);
         Draw((tint with { A = 0 }) * 0.3f, 1.03f);
+    }
+
+    private void DrawThrust()
+    {
+        int row = thrustAge / 3;
+        if (row >= ThrustFrames) return;
+        Texture2D texture = ModContent.Request<Texture2D>("MHMod/Content/Effects/SpiritThrust").Value;
+        Rectangle frame = texture.Frame(1, ThrustFrames, 0, row);
+        float length = (Reach + 46f) / frame.Width;
+        Main.EntitySpriteDraw(texture, thrustFrom - Main.screenPosition, frame, LevelColor(level) with { A = 70 },
+            thrustAngle, new Vector2(0f, frame.Height / 2f), new Vector2(length, Projectile.scale), SpriteEffects.None);
+    }
+
+    /// <summary>Drawn over the sword, so the blade disappears into it. It stays at the belt through the draw.</summary>
+    private void DrawSheath(Color light)
+    {
+        if (Current is not (LongSwordMove.Sheathed or LongSwordMove.IaiReady or LongSwordMove.IaiFirst or
+            LongSwordMove.IaiSecond or LongSwordMove.IaiDash)) return;
+        Texture2D texture = ModContent.Request<Texture2D>("MHMod/Content/Effects/LongSwordSheath").Value;
+        Main.EntitySpriteDraw(texture, sheathMouth - Main.screenPosition + Vector2.UnitY * Projectile.gfxOffY, null, light,
+            sheathAngle, new Vector2(0f, texture.Height / 2f), Projectile.scale,
+            Direction < 0 ? SpriteEffects.FlipVertically : SpriteEffects.None);
     }
 }
