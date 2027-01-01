@@ -6,6 +6,7 @@ namespace MHMod.Content.Items.Weapons.Rathalos;
 public class RathalosGreatSword : GreatSwordItem
 {
     public override int Level => 1;
+    public override string GlowTexture => Texture + "_Glow";
 
     public override void SetDefaults()
     {
